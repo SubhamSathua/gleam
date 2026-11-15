@@ -61,6 +61,7 @@ abstract class BaseGleamWidgetProvider(
                 Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
 
                 if (isNowOn) {
+                    BrightnessController.capturePreviousBrightness(context)
                     if (isAuto) {
                         BrightnessController.setSystemAutoBrightness(context, null, true)
                     } else {

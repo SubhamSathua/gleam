@@ -37,6 +37,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -72,7 +73,6 @@ import com.prism.gleam.ui.components.openWriteSettingsPermissionPage
 import com.prism.gleam.ui.theme.GleamTheme
 import com.prism.gleam.ui.theme.ThemeMode
 import kotlin.math.ln
-import kotlin.math.roundToInt
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -122,8 +122,6 @@ fun GleamAppRoot(
     val context = LocalContext.current
     var currentScreen by remember { mutableStateOf(AppScreen.MAIN) }
     var isAutoBrightness by remember { mutableStateOf(GleamPreferences.isAutoBrightness(context)) }
-    var minBrightness by remember { mutableIntStateOf(GleamPreferences.getMinBrightness(context)) }
-    var maxBrightness by remember { mutableIntStateOf(GleamPreferences.getMaxBrightness(context)) }
     var isHapticFeedback by remember { mutableStateOf(GleamPreferences.isHapticFeedback(context)) }
 
     val screenOrder = mapOf(
@@ -181,8 +179,6 @@ fun GleamAppRoot(
                         themeMode = themeMode,
                         isAmoled = isAmoled,
                         isAutoBrightness = isAutoBrightness,
-                        minBrightness = minBrightness,
-                        maxBrightness = maxBrightness,
                         isHapticFeedback = isHapticFeedback,
                         onThemeModeChange = onThemeModeChange,
                         onAmoledChange = onAmoledChange,
@@ -191,14 +187,6 @@ fun GleamAppRoot(
                             GleamPreferences.setAutoBrightness(context, it)
                             val activity = context as? android.app.Activity
                             BrightnessController.setSystemAutoBrightness(context, activity, it)
-                        },
-                        onMinBrightnessChange = {
-                            minBrightness = it
-                            GleamPreferences.setMinBrightness(context, it)
-                        },
-                        onMaxBrightnessChange = {
-                            maxBrightness = it
-                            GleamPreferences.setMaxBrightness(context, it)
                         },
                         onHapticFeedbackChange = {
                             isHapticFeedback = it
@@ -289,6 +277,7 @@ fun GleamMainScreen(
                     if (newPower != isPoweredOn) {
                         isPoweredOn = newPower
                         powerToggleTrigger++
+                        previousValue = GleamPreferences.getPreviousValue(context)
                         val activity = context as? ComponentActivity
                         val isAuto = GleamPreferences.isAutoBrightness(context)
                         if (newPower) {
@@ -340,6 +329,10 @@ fun GleamMainScreen(
         }
     }
 
+    // Keep latest toggle states accessible inside long-lived sensor listener
+    val latestPoweredOn by rememberUpdatedState(isPoweredOn)
+    val latestAutoBrightness by rememberUpdatedState(isAutoBrightness)
+
     // Real Android Hardware Ambient Light Sensor (TYPE_LIGHT) - Keeps the lux scale LIVE in real-time
     DisposableEffect(lifecycleOwner, isPermissionGranted) {
         val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
@@ -352,10 +345,16 @@ fun GleamMainScreen(
                     if (event == null || event.values.isEmpty()) return
                     val rawLux = event.values[0]
                     currentLux = rawLux
-                    val fraction = luxToScaleFraction(rawLux)
-                    currentSensorFraction = fraction
-                    previousValue = (fraction * 100).roundToInt()
-                    GleamPreferences.setPreviousValue(context, previousValue)
+                    currentSensorFraction = luxToScaleFraction(rawLux)
+
+                    if (isPermissionGranted && latestPoweredOn && !latestAutoBrightness) {
+                        BrightnessController.applySunlightBrightness(
+                            context = context,
+                            activity = context as? ComponentActivity,
+                            lux = rawLux,
+                            isPoweredOn = true
+                        )
+                    }
                 }
 
                 override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -371,12 +370,9 @@ fun GleamMainScreen(
                 )
                 val fraction = (brightness / 255f).coerceIn(0f, 1f)
                 currentSensorFraction = fraction
-                previousValue = (fraction * 100).roundToInt()
                 currentLux = brightness * 150f
             } catch (e: Exception) {
-                val defaultFraction = 0.59f
-                currentSensorFraction = defaultFraction
-                previousValue = 59
+                currentSensorFraction = 0.59f
                 currentLux = 500f
             }
         }
@@ -445,11 +441,9 @@ fun GleamMainScreen(
                             val activity = context as? ComponentActivity
 
                             if (willBeOn) {
-                                currentSensorFraction = when (restoreMode) {
-                                    RestoreMode.PREVIOUS -> previousValue / 100f
-                                    RestoreMode.CUSTOM -> customFloorValue / 100f
-                                    RestoreMode.AUTO -> luxToScaleFraction(currentLux)
-                                }
+                                // Save actual system brightness before Gleam overrides it
+                                previousValue = BrightnessController.capturePreviousBrightness(context)
+                                currentSensorFraction = luxToScaleFraction(currentLux)
                                 if (isAutoBrightness) {
                                     BrightnessController.setSystemAutoBrightness(context, activity, true)
                                 } else {

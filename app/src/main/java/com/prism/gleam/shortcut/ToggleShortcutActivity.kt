@@ -32,6 +32,7 @@ class ToggleShortcutActivity : Activity() {
         Toast.makeText(this, "Gleam: $statusText", Toast.LENGTH_SHORT).show()
 
         if (isNowOn) {
+            BrightnessController.capturePreviousBrightness(this)
             if (isAuto) {
                 BrightnessController.setSystemAutoBrightness(this, null, true)
             } else {

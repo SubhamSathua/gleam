@@ -44,6 +44,7 @@ class GleamTileService : TileService() {
         val isAuto = GleamPreferences.isAutoBrightness(this)
 
         if (isNowOn) {
+            BrightnessController.capturePreviousBrightness(this)
             if (isAuto) {
                 BrightnessController.setSystemAutoBrightness(this, null, true)
             } else {

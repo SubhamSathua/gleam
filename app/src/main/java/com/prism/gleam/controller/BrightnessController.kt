@@ -80,23 +80,35 @@ object BrightnessController {
     }
 
     /**
-     * Maps ambient light in lux (0..40,000+ lx) directly to Android system brightness (0..255)
-     * interpolated between user-configured minimum floor and maximum ceiling (defaults: 10% min, 100% max):
-     * - 0 lx (pitch black): minPercent (e.g. 10% = 26)
-     * - ~500 lx (indoor room): proportional comfortable ambient level
-     * - >= 35,000 lx (direct intense sunlight): maxPercent (e.g. 100% = 255)
+     * Reads the current system screen brightness (0..255), converts it to a percentage (0..100),
+     * and persists it as the previous brightness level before Gleam takes over.
      */
-    fun luxToBrightness(lux: Float, minPercent: Int = 10, maxPercent: Int = 100): Int {
-        val clampedMin = minPercent.coerceIn(0, 100)
-        val clampedMax = maxPercent.coerceIn(clampedMin, 100)
-        val minVal = (clampedMin * 2.55f).roundToInt()
-        val maxVal = (clampedMax * 2.55f).roundToInt()
+    fun capturePreviousBrightness(context: Context): Int {
+        return try {
+            val currentVal = Settings.System.getInt(
+                context.contentResolver,
+                Settings.System.SCREEN_BRIGHTNESS,
+                128
+            )
+            val percent = ((currentVal / 255f) * 100f).roundToInt().coerceIn(0, 100)
+            GleamPreferences.setPreviousValue(context, percent)
+            percent
+        } catch (_: Exception) {
+            GleamPreferences.getPreviousValue(context)
+        }
+    }
 
-        if (lux <= 0f) return minVal
-        if (lux >= 35000f) return maxVal
+    /**
+     * Maps ambient light in lux (0..40,000+ lx) directly to Android system brightness (1..255)
+     * using the same logarithmic perception curve as the dial scale.
+     * Uses a safe minimum floor of 1/255 so pitch-black environments never turn off the backlight.
+     */
+    fun luxToBrightness(lux: Float): Int {
+        if (lux <= 0f) return 1
+        if (lux >= 40000f) return 255
 
         val fraction = luxToScaleFraction(lux)
-        return (minVal + fraction * (maxVal - minVal)).roundToInt().coerceIn(minVal, maxVal)
+        return (1f + fraction * 254f).roundToInt().coerceIn(1, 255)
     }
 
     /**
@@ -148,10 +160,8 @@ object BrightnessController {
                 )
             }
 
-            // Compute target brightness based on user's min (default 10%) & max (default 100%)
-            val minPercent = GleamPreferences.getMinBrightness(context)
-            val maxPercent = GleamPreferences.getMaxBrightness(context)
-            val targetBrightness = luxToBrightness(lux, minPercent, maxPercent)
+            // Compute target brightness across full hardware range (1..255) from lux
+            val targetBrightness = luxToBrightness(lux)
             Settings.System.putInt(
                 resolver,
                 Settings.System.SCREEN_BRIGHTNESS,

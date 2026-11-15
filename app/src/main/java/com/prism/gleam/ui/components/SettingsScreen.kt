@@ -39,8 +39,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,21 +60,16 @@ import androidx.core.content.ContextCompat
 import com.prism.gleam.AppConstants
 import com.prism.gleam.ui.theme.GleamTheme
 import com.prism.gleam.ui.theme.ThemeMode
-import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
     themeMode: ThemeMode,
     isAmoled: Boolean,
     isAutoBrightness: Boolean,
-    minBrightness: Int,
-    maxBrightness: Int,
     isHapticFeedback: Boolean,
     onThemeModeChange: (ThemeMode) -> Unit,
     onAmoledChange: (Boolean) -> Unit,
     onAutoBrightnessChange: (Boolean) -> Unit,
-    onMinBrightnessChange: (Int) -> Unit,
-    onMaxBrightnessChange: (Int) -> Unit,
     onHapticFeedbackChange: (Boolean) -> Unit,
     onNavigatePermissions: () -> Unit,
     onNavigateFeedback: () -> Unit,
@@ -301,118 +294,6 @@ fun SettingsScreen(
                                 GleamHaptics.playSubtleClick(view)
                                 onAutoBrightnessChange(it)
                             }
-                        )
-                    }
-
-                    SettingsDivider()
-
-                    // Minimum Brightness
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Minimum Brightness",
-                                color = colors.textTitle,
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(colors.primaryAccent.copy(alpha = 0.12f))
-                                    .padding(horizontal = 10.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    text = "$minBrightness%",
-                                    color = colors.primaryAccent,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = "Lowest screen brightness in the dark (Default: 10%)",
-                            color = colors.textSub,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(top = 3.dp, bottom = 4.dp)
-                        )
-
-                        Slider(
-                            value = minBrightness.toFloat(),
-                            onValueChange = {
-                                val newMin = it.roundToInt().coerceIn(0, (maxBrightness - 5).coerceAtLeast(0))
-                                onMinBrightnessChange(newMin)
-                            },
-                            valueRange = 0f..50f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = colors.primaryAccent,
-                                activeTrackColor = colors.primaryAccent,
-                                inactiveTrackColor = colors.trackGroove
-                            )
-                        )
-                    }
-
-                    SettingsDivider()
-
-                    // Maximum Brightness
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Maximum Brightness",
-                                color = colors.textTitle,
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(colors.primaryAccent.copy(alpha = 0.12f))
-                                    .padding(horizontal = 10.dp, vertical = 3.dp)
-                            ) {
-                                Text(
-                                    text = "$maxBrightness%",
-                                    color = colors.primaryAccent,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = "Highest screen boost in bright sunlight (Default: 100%)",
-                            color = colors.textSub,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(top = 3.dp, bottom = 4.dp)
-                        )
-
-                        Slider(
-                            value = maxBrightness.toFloat(),
-                            onValueChange = {
-                                val newMax = it.roundToInt().coerceIn((minBrightness + 5).coerceAtMost(100), 100)
-                                onMaxBrightnessChange(newMax)
-                            },
-                            valueRange = 50f..100f,
-                            colors = SliderDefaults.colors(
-                                thumbColor = colors.primaryAccent,
-                                activeTrackColor = colors.primaryAccent,
-                                inactiveTrackColor = colors.trackGroove
-                            )
                         )
                     }
                 }
