@@ -58,7 +58,7 @@ fun LiveLuxCounterBadge(
             .background(colors.cardBackground)
             .border(
                 width = 1.dp,
-                color = if (isPoweredOn) colors.primaryAccent.copy(alpha = 0.35f) else colors.trackGroove,
+                color = colors.primaryAccent.copy(alpha = 0.35f),
                 shape = CircleShape
             )
             .padding(horizontal = 16.dp, vertical = 7.dp),
@@ -68,23 +68,17 @@ fun LiveLuxCounterBadge(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            // Live pulsing dot indicator
+            // Live pulsing dot indicator (always active)
             Box(
                 modifier = Modifier
                     .size(7.dp)
                     .clip(CircleShape)
-                    .background(
-                        if (isPoweredOn) {
-                            colors.primaryAccent.copy(alpha = dotAlpha)
-                        } else {
-                            colors.textMuted.copy(alpha = 0.6f)
-                        }
-                    )
+                    .background(colors.primaryAccent.copy(alpha = dotAlpha))
             )
 
             Text(
                 text = formattedLux,
-                color = if (isPoweredOn) colors.textTitle else colors.textSub,
+                color = colors.textTitle,
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 0.2.sp

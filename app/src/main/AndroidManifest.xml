@@ -44,8 +44,8 @@
         <service
             android:name=".service.GleamTileService"
             android:exported="true"
-            android:icon="@drawable/ic_sun_boost"
-            android:label="Gleam Sun"
+            android:icon="@drawable/ic_sun_tile"
+            android:label="Gleam"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
                 <action android:name="android.service.quicksettings.action.QS_TILE" />

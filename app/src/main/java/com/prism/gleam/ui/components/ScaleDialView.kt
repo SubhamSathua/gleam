@@ -51,9 +51,9 @@ fun ScaleDialView(
 ) {
     val colors = GleamTheme.colors
 
-    // Smooth, instant spring tracking for physical sensor readings (zero lag)
+    // Smooth, instant spring tracking for physical sensor readings (always live, even when Gleam is OFF)
     val animatedFraction by animateFloatAsState(
-        targetValue = if (isPoweredOn && enabled) sensorLightFraction.coerceIn(0f, 1f) else 0f,
+        targetValue = sensorLightFraction.coerceIn(0f, 1f),
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessLow
@@ -85,9 +85,9 @@ fun ScaleDialView(
             val center = Offset(size.width / 2f, size.height / 2f)
             val arcRadius = 105.dp.toPx()
 
-            // (A) Draw Outer Clean Hairline Ticks & Labels (0%, 25%, 50%, 75%, 100%)
+            // (A) Draw Outer Clean Hairline Ticks & Logarithmic Lux Labels (0, 13, 200, 2.8k, 40k)
             val numTicks = 17
-            val labels = listOf("0%", "25%", "50%", "75%", "100%")
+            val labels = listOf("0", "13", "200", "2.8k", "40k")
             val tickPaint = Paint().apply {
                 color = colors.textMuted.toArgb()
                 textSize = 13.5.dp.toPx()
@@ -232,7 +232,7 @@ fun ScaleDialView(
             val arcRadius = 105.dp.toPx()
             val activeSweep = sweepAngle * animatedFraction.coerceIn(0f, 1f)
 
-            if (isPoweredOn && activeSweep > 0.5f) {
+            if (activeSweep > 0.5f) {
                 // Reversed Gradient: Start is LIGHTER (Peach Light), End at Knob is DARKER (Solar Orange)
                 val kRatio = (activeSweep / 360f).coerceIn(0.005f, 1.0f)
 
@@ -297,8 +297,8 @@ fun ScaleDialView(
             }
 
             // (D) Signature Black Dot Knob with White Halo Ring:
-            // Rendered in Foreground layer with higher Z-axis so it cleanly floats OVER the ON button
-            if (isPoweredOn) {
+            // Rendered in Foreground layer with higher Z-axis so it always tracks live sensor light
+            run {
                 val currentAngleDeg = startAngle + activeSweep
                 val currentAngleRad = (currentAngleDeg * PI / 180f).toFloat()
                 val knobCenter = Offset(
