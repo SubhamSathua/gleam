@@ -39,15 +39,15 @@ import com.prism.gleam.ui.theme.GleamTheme
 enum class RestoreMode(val title: String, val description: String) {
     PREVIOUS(
         title = "Previous Brightness",
-        description = "Brightness level before turning on auto"
+        description = "Brightness level before Gleam was turned on"
     ),
     CUSTOM(
         title = "Custom Brightness",
-        description = "Set a fixed brightness level"
+        description = "Set a fixed brightness slider level"
     ),
     AUTO(
         title = "Last Auto Brightness",
-        description = "Last sensor reading before turning off"
+        description = "Keep current brightness slider value when turned off"
     );
 
     val label: String get() = title
@@ -155,7 +155,7 @@ fun WhenOffCapsule(
             // Text Group
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "When Screen Off",
+                    text = "When Turned Off",
                     color = colors.textTitle,
                     fontSize = 14.5.sp,
                     fontWeight = FontWeight.Bold,

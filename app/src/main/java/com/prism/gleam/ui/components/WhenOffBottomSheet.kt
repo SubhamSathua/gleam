@@ -85,7 +85,7 @@ fun WhenOffBottomSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "When Screen Off",
+                    text = "When Turned Off",
                     color = colors.textTitle,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold
@@ -112,8 +112,8 @@ fun WhenOffBottomSheet(
 
             // Option 1: Previous Value
             OptionItem(
-                title = "Previous Brightness",
-                description = "Restore level from before turning on Auto",
+                title = RestoreMode.PREVIOUS.title,
+                description = RestoreMode.PREVIOUS.description,
                 isSelected = currentMode == RestoreMode.PREVIOUS,
                 onClick = { onModeSelect(RestoreMode.PREVIOUS) }
             )
@@ -122,8 +122,8 @@ fun WhenOffBottomSheet(
 
             // Option 2: Custom Floor Value
             OptionItem(
-                title = "Custom Brightness",
-                description = "Set a specific fixed brightness level",
+                title = RestoreMode.CUSTOM.title,
+                description = RestoreMode.CUSTOM.description,
                 isSelected = currentMode == RestoreMode.CUSTOM,
                 onClick = { onModeSelect(RestoreMode.CUSTOM) }
             )
@@ -169,10 +169,10 @@ fun WhenOffBottomSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Option 3: Auto Sensor
+            // Option 3: Last Auto Brightness
             OptionItem(
-                title = "Last Auto Brightness",
-                description = "Keep the last sensor reading before turning off",
+                title = RestoreMode.AUTO.title,
+                description = RestoreMode.AUTO.description,
                 isSelected = currentMode == RestoreMode.AUTO,
                 onClick = { onModeSelect(RestoreMode.AUTO) }
             )

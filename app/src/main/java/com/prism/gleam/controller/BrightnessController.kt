@@ -184,7 +184,12 @@ object BrightnessController {
     }
 
     /**
-     * Restores display brightness when Gleam is turned OFF or screen turns off.
+     * Restores display brightness when Gleam is turned OFF.
+     * Always switches to manual mode and sets the system brightness slider value
+     * according to the selected RestoreMode:
+     * - PREVIOUS: Restores the brightness level saved before Gleam was turned ON
+     * - CUSTOM: Sets the user's fixed custom brightness percentage
+     * - AUTO: Reads the current system brightness slider value at turn-off and locks it in manual mode
      */
     fun restoreBrightness(
         context: Context,
@@ -197,41 +202,39 @@ object BrightnessController {
 
         try {
             val resolver = context.contentResolver
-            val isAuto = GleamPreferences.isAutoBrightness(context)
 
-            if (isAuto) {
-                // When Auto mode is turned OFF, turn OFF system auto brightness
-                Settings.System.putInt(
-                    resolver,
-                    Settings.System.SCREEN_BRIGHTNESS_MODE,
-                    Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
-                )
-                val targetPercent = when (mode) {
-                    RestoreMode.CUSTOM -> customFloorValue
-                    RestoreMode.PREVIOUS, RestoreMode.AUTO -> previousValue
+            when (mode) {
+                RestoreMode.PREVIOUS -> {
+                    Settings.System.putInt(
+                        resolver,
+                        Settings.System.SCREEN_BRIGHTNESS_MODE,
+                        Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                    )
+                    val restoreVal = (previousValue * 2.55f).roundToInt().coerceIn(1, 255)
+                    Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, restoreVal)
                 }
-                val restoreVal = (targetPercent * 2.55f).roundToInt().coerceIn(0, 255)
-                Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, restoreVal)
-            } else {
-                when (mode) {
-                    RestoreMode.PREVIOUS -> {
-                        Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
-                        val restoreVal = (previousValue * 2.55f).roundToInt().coerceIn(0, 255)
-                        Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, restoreVal)
-                    }
-                    RestoreMode.CUSTOM -> {
-                        Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS_MODE, Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL)
-                        val floorVal = (customFloorValue * 2.55f).roundToInt().coerceIn(0, 255)
-                        Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, floorVal)
-                    }
-                    RestoreMode.AUTO -> {
-                        // Restore Android's default adaptive automatic brightness mode
-                        Settings.System.putInt(
-                            resolver,
-                            Settings.System.SCREEN_BRIGHTNESS_MODE,
-                            Settings.System.SCREEN_BRIGHTNESS_MODE_AUTOMATIC
-                        )
-                    }
+                RestoreMode.CUSTOM -> {
+                    Settings.System.putInt(
+                        resolver,
+                        Settings.System.SCREEN_BRIGHTNESS_MODE,
+                        Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                    )
+                    val floorVal = (customFloorValue * 2.55f).roundToInt().coerceIn(1, 255)
+                    Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, floorVal)
+                }
+                RestoreMode.AUTO -> {
+                    // Read current system brightness slider value before switching to manual, then lock it in
+                    val currentSliderVal = Settings.System.getInt(
+                        resolver,
+                        Settings.System.SCREEN_BRIGHTNESS,
+                        128
+                    ).coerceIn(1, 255)
+                    Settings.System.putInt(
+                        resolver,
+                        Settings.System.SCREEN_BRIGHTNESS_MODE,
+                        Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+                    )
+                    Settings.System.putInt(resolver, Settings.System.SCREEN_BRIGHTNESS, currentSliderVal)
                 }
             }
 

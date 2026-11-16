@@ -51,22 +51,18 @@ class GleamTileService : TileService() {
                 BrightnessController.triggerOneShotSunlightBoost(this)
             }
         } else {
-            if (isAuto) {
-                BrightnessController.setSystemAutoBrightness(this, null, false)
-            } else {
-                val restoreMode = try {
-                    RestoreMode.valueOf(GleamPreferences.getRestoreMode(this))
-                } catch (_: Exception) {
-                    RestoreMode.PREVIOUS
-                }
-                BrightnessController.restoreBrightness(
-                    this,
-                    null,
-                    restoreMode,
-                    GleamPreferences.getPreviousValue(this),
-                    GleamPreferences.getCustomFloorValue(this)
-                )
+            val restoreMode = try {
+                RestoreMode.valueOf(GleamPreferences.getRestoreMode(this))
+            } catch (_: Exception) {
+                RestoreMode.PREVIOUS
             }
+            BrightnessController.restoreBrightness(
+                this,
+                null,
+                restoreMode,
+                GleamPreferences.getPreviousValue(this),
+                GleamPreferences.getCustomFloorValue(this)
+            )
         }
 
         // Notify app and widgets if running
@@ -81,11 +77,11 @@ class GleamTileService : TileService() {
         val isEnabled = GleamPreferences.isPoweredOn(this)
 
         qsTile.state = if (isEnabled) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        qsTile.label = "Gleam Sun"
+        qsTile.label = "Gleam"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            qsTile.subtitle = if (isEnabled) "Boost ON" else "Standby"
+            qsTile.subtitle = if (isEnabled) "On" else "Off"
         }
-        qsTile.icon = Icon.createWithResource(this, R.drawable.ic_sun_boost)
+        qsTile.icon = Icon.createWithResource(this, R.drawable.ic_sun_tile)
         qsTile.updateTile()
     }
 }
