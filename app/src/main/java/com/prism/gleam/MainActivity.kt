@@ -121,6 +121,7 @@ fun GleamAppRoot(
 ) {
     val context = LocalContext.current
     var currentScreen by remember { mutableStateOf(AppScreen.MAIN) }
+    var subScreenParent by remember { mutableStateOf(AppScreen.SETTINGS) }
     var isAutoBrightness by remember { mutableStateOf(GleamPreferences.isAutoBrightness(context)) }
     var isHapticFeedback by remember { mutableStateOf(GleamPreferences.isHapticFeedback(context)) }
 
@@ -192,10 +193,22 @@ fun GleamAppRoot(
                             isHapticFeedback = it
                             GleamPreferences.setHapticFeedback(context, it)
                         },
-                        onNavigatePermissions = { currentScreen = AppScreen.PERMISSIONS },
-                        onNavigateFeedback = { currentScreen = AppScreen.FEEDBACK },
-                        onNavigatePrivacyPolicy = { currentScreen = AppScreen.PRIVACY_POLICY },
-                        onNavigateAbout = { currentScreen = AppScreen.ABOUT },
+                        onNavigatePermissions = {
+                            subScreenParent = AppScreen.SETTINGS
+                            currentScreen = AppScreen.PERMISSIONS
+                        },
+                        onNavigateFeedback = {
+                            subScreenParent = AppScreen.SETTINGS
+                            currentScreen = AppScreen.FEEDBACK
+                        },
+                        onNavigatePrivacyPolicy = {
+                            subScreenParent = AppScreen.SETTINGS
+                            currentScreen = AppScreen.PRIVACY_POLICY
+                        },
+                        onNavigateAbout = {
+                            subScreenParent = AppScreen.SETTINGS
+                            currentScreen = AppScreen.ABOUT
+                        },
                         onBack = { currentScreen = AppScreen.MAIN }
                     )
                 }
@@ -206,17 +219,25 @@ fun GleamAppRoot(
                 }
                 AppScreen.PRIVACY_POLICY -> {
                     PrivacyPolicyScreen(
-                        onBack = { currentScreen = AppScreen.SETTINGS }
+                        onBack = { currentScreen = subScreenParent }
                     )
                 }
                 AppScreen.ABOUT -> {
                     AboutScreen(
-                        onBack = { currentScreen = AppScreen.SETTINGS }
+                        onBack = { currentScreen = AppScreen.SETTINGS },
+                        onNavigateFeedback = {
+                            subScreenParent = AppScreen.ABOUT
+                            currentScreen = AppScreen.FEEDBACK
+                        },
+                        onNavigatePrivacyPolicy = {
+                            subScreenParent = AppScreen.ABOUT
+                            currentScreen = AppScreen.PRIVACY_POLICY
+                        }
                     )
                 }
                 AppScreen.FEEDBACK -> {
                     FeedbackScreen(
-                        onBack = { currentScreen = AppScreen.SETTINGS }
+                        onBack = { currentScreen = subScreenParent }
                     )
                 }
             }

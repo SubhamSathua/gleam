@@ -39,10 +39,16 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,7 +59,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -63,8 +68,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.prism.gleam.AppConstants
+import com.prism.gleam.data.GleamPreferences
 import com.prism.gleam.ui.theme.GleamTheme
 
+@OptIn(ExperimentalMaterial3Api::class)
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
 fun FeedbackScreen(
@@ -74,23 +81,41 @@ fun FeedbackScreen(
     val context = LocalContext.current
     val view = LocalView.current
     val colors = GleamTheme.colors
-    val scrollState = rememberScrollState()
 
-    var showWebView by remember { mutableStateOf(false) }
     var webViewInstance by remember { mutableStateOf<WebView?>(null) }
     var isWebViewLoading by remember { mutableStateOf(true) }
+    var showLogsModal by remember { mutableStateOf(false) }
+
+    // Pre-checked log category toggles (personal/device-identifying data can be unchecked)
+    var includePersonalDeviceInfo by remember { mutableStateOf(true) }
+    var includeSystemAppInfo by remember { mutableStateOf(true) }
+    var includeSensorInfo by remember { mutableStateOf(true) }
 
     val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
     val lightSensor = sensorManager?.getDefaultSensor(Sensor.TYPE_LIGHT)
     val sensorName = lightSensor?.name ?: "Simulated/Standard HAL"
     val sensorVendor = lightSensor?.vendor ?: "Android OS"
+    val sensorMaxRange = lightSensor?.maximumRange?.let { "${it.toInt()} lx" } ?: "N/A"
+    val sensorPower = lightSensor?.power?.let { "$it mA" } ?: "N/A"
 
-    val diagnosticSummary = """
-Device: ${Build.MANUFACTURER} ${Build.MODEL}
-Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})
-App Version: v${AppConstants.APP_VERSION} (Build ${AppConstants.APP_BUILD_NUMBER})
-Sensor: $sensorName ($sensorVendor)
-    """.trimIndent()
+    fun buildSelectedLogs(): String {
+        val lines = mutableListOf<String>()
+        if (includePersonalDeviceInfo) {
+            lines.add("Device: ${Build.MANUFACTURER} ${Build.MODEL} (${Build.DEVICE})")
+        }
+        if (includeSystemAppInfo) {
+            lines.add("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
+            lines.add("App: Gleam v${AppConstants.APP_VERSION} (Build ${AppConstants.APP_BUILD_NUMBER})")
+            lines.add("Gleam Active: ${GleamPreferences.isPoweredOn(context)}")
+            lines.add("Auto Brightness: ${GleamPreferences.isAutoBrightness(context)}")
+            lines.add("Restore Mode: ${GleamPreferences.getRestoreMode(context)}")
+        }
+        if (includeSensorInfo) {
+            lines.add("Sensor: $sensorName ($sensorVendor)")
+            lines.add("Sensor Range: $sensorMaxRange | Power: $sensorPower")
+        }
+        return if (lines.isEmpty()) "No log categories selected." else lines.joinToString("\n")
+    }
 
     fun openBrowser(url: String) {
         GleamHaptics.playSubtleClick(view)
@@ -102,591 +127,344 @@ Sensor: $sensorName ($sensorVendor)
         }
     }
 
-    if (showWebView) {
-        BackHandler {
-            if (webViewInstance?.canGoBack() == true) {
-                webViewInstance?.goBack()
-            } else {
-                showWebView = false
-            }
+    BackHandler {
+        if (webViewInstance?.canGoBack() == true) {
+            webViewInstance?.goBack()
+        } else {
+            onBack()
         }
+    }
 
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(colors.canvas)
-                .statusBarsPadding()
-                .navigationBarsPadding()
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                // Top Bar with Back Button
-                Row(
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(colors.canvas)
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Sticky Top Bar with Back, Title, Copy Logs, and Browser button
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(42.dp)
-                            .shadow(
-                                elevation = if (colors.isDark) 4.dp else 8.dp,
-                                shape = CircleShape,
-                                ambientColor = colors.contrastButton.copy(alpha = 0.08f),
-                                spotColor = colors.contrastButton.copy(alpha = 0.12f)
-                            )
-                            .clip(CircleShape)
-                            .background(colors.cardBackground)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
-                                    GleamHaptics.playSubtleClick(view)
-                                    showWebView = false
+                        .size(42.dp)
+                        .shadow(
+                            elevation = if (colors.isDark) 4.dp else 8.dp,
+                            shape = CircleShape,
+                            ambientColor = colors.contrastButton.copy(alpha = 0.08f),
+                            spotColor = colors.contrastButton.copy(alpha = 0.12f)
+                        )
+                        .clip(CircleShape)
+                        .background(colors.cardBackground)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = {
+                                GleamHaptics.playSubtleClick(view)
+                                if (webViewInstance?.canGoBack() == true) {
+                                    webViewInstance?.goBack()
+                                } else {
+                                    onBack()
                                 }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.size(16.dp)) {
-                            val strokeW = 2.4.dp.toPx()
-                            drawLine(
-                                color = colors.textTitle,
-                                start = Offset(size.width * 0.65f, size.height * 0.15f),
-                                end = Offset(size.width * 0.25f, size.height * 0.50f),
-                                strokeWidth = strokeW,
-                                cap = StrokeCap.Round
-                            )
-                            drawLine(
-                                color = colors.textTitle,
-                                start = Offset(size.width * 0.25f, size.height * 0.50f),
-                                end = Offset(size.width * 0.65f, size.height * 0.85f),
-                                strokeWidth = strokeW,
-                                cap = StrokeCap.Round
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(14.dp))
-
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Feedback Form",
+                            }
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.size(16.dp)) {
+                        val strokeW = 2.4.dp.toPx()
+                        drawLine(
                             color = colors.textTitle,
-                            fontSize = 18.sp,
-                            fontWeight = FontWeight.Bold
+                            start = Offset(size.width * 0.65f, size.height * 0.15f),
+                            end = Offset(size.width * 0.25f, size.height * 0.50f),
+                            strokeWidth = strokeW,
+                            cap = StrokeCap.Round
                         )
-                        Text(
-                            text = "tally.so/r/aOO1oZ",
-                            color = colors.textSub,
-                            fontSize = 11.5.sp
-                        )
-                    }
-
-                    // External open button
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.cardBackground)
-                            .clickable { openBrowser(AppConstants.FEEDBACK_FORM_URL) }
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    ) {
-                        Text(
-                            text = "Browser ↗",
-                            color = colors.primaryAccent,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
+                        drawLine(
+                            color = colors.textTitle,
+                            start = Offset(size.width * 0.25f, size.height * 0.50f),
+                            end = Offset(size.width * 0.65f, size.height * 0.85f),
+                            strokeWidth = strokeW,
+                            cap = StrokeCap.Round
                         )
                     }
                 }
 
-                // Loading bar
-                AnimatedVisibility(
-                    visible = isWebViewLoading,
-                    enter = fadeIn(),
-                    exit = fadeOut()
-                ) {
-                    LinearProgressIndicator(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = colors.primaryAccent,
-                        trackColor = colors.trackGroove
+                Spacer(modifier = Modifier.width(12.dp))
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Send Feedback",
+                        color = colors.textTitle,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "tally.so/r/aOO1oZ",
+                        color = colors.textSub,
+                        fontSize = 11.sp
                     )
                 }
 
-                // In-App WebView
-                AndroidView(
-                    factory = { ctx ->
-                        WebView(ctx).apply {
-                            layoutParams = ViewGroup.LayoutParams(
-                                ViewGroup.LayoutParams.MATCH_PARENT,
-                                ViewGroup.LayoutParams.MATCH_PARENT
-                            )
-                            settings.javaScriptEnabled = true
-                            settings.domStorageEnabled = true
-                            settings.loadWithOverviewMode = true
-                            settings.useWideViewPort = true
-                            webViewClient = object : WebViewClient() {
-                                override fun onPageStarted(v: WebView?, url: String?, favicon: Bitmap?) {
-                                    super.onPageStarted(v, url, favicon)
-                                    isWebViewLoading = true
-                                }
-
-                                override fun onPageFinished(v: WebView?, url: String?) {
-                                    super.onPageFinished(v, url)
-                                    isWebViewLoading = false
-                                }
-                            }
-                            loadUrl(AppConstants.FEEDBACK_FORM_URL)
-                            webViewInstance = this
+                // Copy Logs Button (near Browser button)
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.cardBackground)
+                        .border(1.dp, colors.trackGroove, RoundedCornerShape(10.dp))
+                        .clickable {
+                            GleamHaptics.playSubtleClick(view)
+                            showLogsModal = true
                         }
-                    },
-                    modifier = Modifier.fillMaxSize()
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = "Copy Logs",
+                        color = colors.textTitle,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                // External Browser Button
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(colors.cardBackground)
+                        .border(1.dp, colors.trackGroove, RoundedCornerShape(10.dp))
+                        .clickable { openBrowser(AppConstants.FEEDBACK_FORM_URL) }
+                        .padding(horizontal = 10.dp, vertical = 7.dp)
+                ) {
+                    Text(
+                        text = "Browser ↗",
+                        color = colors.primaryAccent,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
+
+            // Loading progress indicator
+            AnimatedVisibility(
+                visible = isWebViewLoading,
+                enter = fadeIn(),
+                exit = fadeOut()
+            ) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = colors.primaryAccent,
+                    trackColor = colors.trackGroove
                 )
             }
-        }
-    } else {
-        BackHandler(onBack = onBack)
 
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(colors.canvas)
-                .statusBarsPadding()
-                .navigationBarsPadding()
+            // Direct In-App WebView
+            AndroidView(
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        layoutParams = ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.loadWithOverviewMode = true
+                        settings.useWideViewPort = true
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageStarted(v: WebView?, url: String?, favicon: Bitmap?) {
+                                super.onPageStarted(v, url, favicon)
+                                isWebViewLoading = true
+                            }
+
+                            override fun onPageFinished(v: WebView?, url: String?) {
+                                super.onPageFinished(v, url)
+                                isWebViewLoading = false
+                            }
+                        }
+                        loadUrl(AppConstants.FEEDBACK_FORM_URL)
+                        webViewInstance = this
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
+    }
+
+    // Debug Logs Modal Bottom Sheet
+    if (showLogsModal) {
+        val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val logText = buildSelectedLogs()
+        val hasSelection = includePersonalDeviceInfo || includeSystemAppInfo || includeSensorInfo
+
+        ModalBottomSheet(
+            onDismissRequest = { showLogsModal = false },
+            sheetState = sheetState,
+            containerColor = colors.cardBackground,
+            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)
         ) {
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scrollState)
-                    .padding(horizontal = 22.dp, vertical = 16.dp)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 22.dp)
+                    .padding(bottom = 32.dp)
             ) {
-                // Header: Back Chevron + Title
                 Row(
                     modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Text(
+                        text = "Debug Logs",
+                        color = colors.textTitle,
+                        fontSize = 18.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
                     Box(
                         modifier = Modifier
-                            .size(44.dp)
-                            .shadow(
-                                elevation = if (colors.isDark) 4.dp else 8.dp,
-                                shape = CircleShape,
-                                ambientColor = colors.contrastButton.copy(alpha = 0.08f),
-                                spotColor = colors.contrastButton.copy(alpha = 0.12f)
-                            )
+                            .size(34.dp)
                             .clip(CircleShape)
-                            .background(colors.cardBackground)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                onClick = {
-                                    GleamHaptics.playSubtleClick(view)
-                                    onBack()
-                                }
-                            ),
+                            .background(colors.canvas)
+                            .clickable { showLogsModal = false },
                         contentAlignment = Alignment.Center
                     ) {
-                        Canvas(modifier = Modifier.size(16.dp)) {
-                            val strokeW = 2.4.dp.toPx()
-                            drawLine(
-                                color = colors.textTitle,
-                                start = Offset(size.width * 0.65f, size.height * 0.15f),
-                                end = Offset(size.width * 0.25f, size.height * 0.50f),
-                                strokeWidth = strokeW,
-                                cap = StrokeCap.Round
-                            )
-                            drawLine(
-                                color = colors.textTitle,
-                                start = Offset(size.width * 0.25f, size.height * 0.50f),
-                                end = Offset(size.width * 0.65f, size.height * 0.85f),
-                                strokeWidth = strokeW,
-                                cap = StrokeCap.Round
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.width(16.dp))
-
-                    Column {
                         Text(
-                            text = "Send Feedback",
-                            color = colors.textTitle,
-                            fontSize = 22.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.4).sp
-                        )
-                        Text(
-                            text = "Feedback form & GitHub community",
+                            text = "✕",
                             color = colors.textSub,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
                         )
                     }
                 }
 
-                Spacer(modifier = Modifier.height(22.dp))
+                Spacer(modifier = Modifier.height(6.dp))
 
-                // ─────────────────────────────────────────────────────────────
-                // Option 1: In-App Feedback Form (Tally)
-                // ─────────────────────────────────────────────────────────────
+                Text(
+                    text = "Choose what diagnostic data to include before copying. Uncheck personal device info if you prefer to keep it private.",
+                    color = colors.textSub,
+                    fontSize = 12.5.sp,
+                    lineHeight = 18.sp
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Checkbox 1: Personal / Device Info (Pre-checked)
+                LogOptionCheckbox(
+                    label = "Personal / Device Name & Model",
+                    detail = "${Build.MANUFACTURER} ${Build.MODEL}",
+                    checked = includePersonalDeviceInfo,
+                    onCheckedChange = { includePersonalDeviceInfo = it }
+                )
+
+                // Checkbox 2: System & App State (Pre-checked)
+                LogOptionCheckbox(
+                    label = "Android OS & App Info",
+                    detail = "Android ${Build.VERSION.RELEASE} • Gleam v${AppConstants.APP_VERSION}",
+                    checked = includeSystemAppInfo,
+                    onCheckedChange = { includeSystemAppInfo = it }
+                )
+
+                // Checkbox 3: Sensor Hardware (Pre-checked)
+                LogOptionCheckbox(
+                    label = "Light Sensor Hardware",
+                    detail = "$sensorName ($sensorMaxRange)",
+                    checked = includeSensorInfo,
+                    onCheckedChange = { includeSensorInfo = it }
+                )
+
+                Spacer(modifier = Modifier.height(14.dp))
+
+                // Preview Box
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(
-                            elevation = if (colors.isDark) 6.dp else 10.dp,
-                            shape = RoundedCornerShape(20.dp),
-                            ambientColor = colors.contrastButton.copy(alpha = 0.08f),
-                            spotColor = colors.contrastButton.copy(alpha = 0.12f)
-                        )
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(colors.cardBackground)
-                        .padding(20.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.canvas)
+                        .border(1.dp, colors.trackGroove, RoundedCornerShape(14.dp))
+                        .padding(14.dp)
                 ) {
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.primaryAccent.copy(alpha = 0.14f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Canvas(modifier = Modifier.size(20.dp)) {
-                                    val strokeW = 2.dp.toPx()
-                                    // Form / Document checklist glyph
-                                    drawRoundRect(
-                                        color = colors.primaryAccent,
-                                        size = size.copy(width = size.width * 0.8f, height = size.height * 0.95f),
-                                        topLeft = Offset(size.width * 0.1f, 0f),
-                                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(4.dp.toPx(), 4.dp.toPx()),
-                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeW)
-                                    )
-                                    drawLine(
-                                        color = colors.primaryAccent,
-                                        start = Offset(size.width * 0.25f, size.height * 0.3f),
-                                        end = Offset(size.width * 0.70f, size.height * 0.3f),
-                                        strokeWidth = strokeW,
-                                        cap = StrokeCap.Round
-                                    )
-                                    drawLine(
-                                        color = colors.primaryAccent,
-                                        start = Offset(size.width * 0.25f, size.height * 0.55f),
-                                        end = Offset(size.width * 0.70f, size.height * 0.55f),
-                                        strokeWidth = strokeW,
-                                        cap = StrokeCap.Round
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(14.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Option 1: Feedback Form",
-                                    color = colors.primaryAccent,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "Online Feedback Form",
-                                    color = colors.textTitle,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(12.dp))
-
-                        Text(
-                            text = "Submit bugs, suggestions, and feedback directly through our quick interactive form. Opens instantly inside the app.",
-                            color = colors.textSub,
-                            fontSize = 12.5.sp,
-                            lineHeight = 18.sp
-                        )
-
-                        Spacer(modifier = Modifier.height(16.dp))
-
-                        // Action: Open In-App Feedback Form
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(colors.contrastButton)
-                                .clickable {
-                                    GleamHaptics.playSubtleClick(view)
-                                    showWebView = true
-                                }
-                                .padding(vertical = 13.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = "Open Feedback Form",
-                                color = colors.canvas,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        }
-                    }
+                    Text(
+                        text = logText,
+                        color = colors.textSub,
+                        fontSize = 11.5.sp,
+                        fontFamily = FontFamily.Monospace,
+                        lineHeight = 17.sp
+                    )
                 }
 
                 Spacer(modifier = Modifier.height(18.dp))
 
-                // ─────────────────────────────────────────────────────────────
-                // Option 2: GitHub Tracker (Issues, Discussions, Security)
-                // ─────────────────────────────────────────────────────────────
-                Box(
+                Button(
+                    onClick = {
+                        GleamHaptics.playSubtleClick(view)
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                        clipboard?.setPrimaryClip(ClipData.newPlainText("Gleam Debug Logs", logText))
+                        Toast.makeText(context, "Debug logs copied to clipboard", Toast.LENGTH_SHORT).show()
+                        showLogsModal = false
+                    },
+                    enabled = hasSelection,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .shadow(
-                            elevation = if (colors.isDark) 6.dp else 10.dp,
-                            shape = RoundedCornerShape(20.dp),
-                            ambientColor = colors.contrastButton.copy(alpha = 0.08f),
-                            spotColor = colors.contrastButton.copy(alpha = 0.12f)
-                        )
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(colors.cardBackground)
-                        .padding(20.dp)
+                        .height(50.dp),
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = colors.contrastButton,
+                        contentColor = colors.contrastButtonText
+                    )
                 ) {
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(42.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.contrastButton.copy(alpha = 0.08f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Canvas(modifier = Modifier.size(20.dp)) {
-                                    val strokeW = 2.dp.toPx()
-                                    drawCircle(
-                                        color = colors.textTitle,
-                                        radius = 3.dp.toPx(),
-                                        center = Offset(size.width * 0.3f, size.height * 0.3f),
-                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeW)
-                                    )
-                                    drawCircle(
-                                        color = colors.textTitle,
-                                        radius = 3.dp.toPx(),
-                                        center = Offset(size.width * 0.3f, size.height * 0.7f),
-                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeW)
-                                    )
-                                    drawCircle(
-                                        color = colors.textTitle,
-                                        radius = 3.dp.toPx(),
-                                        center = Offset(size.width * 0.75f, size.height * 0.5f),
-                                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeW)
-                                    )
-                                    drawLine(
-                                        color = colors.textTitle,
-                                        start = Offset(size.width * 0.3f, size.height * 0.38f),
-                                        end = Offset(size.width * 0.3f, size.height * 0.62f),
-                                        strokeWidth = strokeW,
-                                        cap = StrokeCap.Round
-                                    )
-                                    drawLine(
-                                        color = colors.textTitle,
-                                        start = Offset(size.width * 0.38f, size.height * 0.35f),
-                                        end = Offset(size.width * 0.67f, size.height * 0.48f),
-                                        strokeWidth = strokeW,
-                                        cap = StrokeCap.Round
-                                    )
-                                }
-                            }
-
-                            Spacer(modifier = Modifier.width(14.dp))
-
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = "Option 2: Open Source",
-                                    color = colors.primaryAccent,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "GitHub Community",
-                                    color = colors.textTitle,
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        Spacer(modifier = Modifier.height(14.dp))
-
-                        // GitHub Sub-action 1: Issues
-                        GitHubActionRow(
-                            title = "GitHub Issues",
-                            subtitle = "Report bugs, crashes, or suggest features",
-                            onClick = { openBrowser(AppConstants.GITHUB_ISSUES_URL) }
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // GitHub Sub-action 2: Discussions
-                        GitHubActionRow(
-                            title = "GitHub Discussions",
-                            subtitle = "Share ideas, ask questions & talk with devs",
-                            onClick = { openBrowser(AppConstants.GITHUB_DISCUSSIONS_URL) }
-                        )
-
-                        Spacer(modifier = Modifier.height(8.dp))
-
-                        // GitHub Sub-action 3: Private Security Advisories
-                        GitHubActionRow(
-                            title = "Security Advisories",
-                            subtitle = "Report private security vulnerabilities",
-                            onClick = { openBrowser(AppConstants.GITHUB_SECURITY_URL) }
-                        )
-                    }
+                    Text(
+                        text = "Copy Logs",
+                        fontSize = 14.5.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
-
-                Spacer(modifier = Modifier.height(18.dp))
-
-                // ─────────────────────────────────────────────────────────────
-                // Diagnostic Telemetry Card with One-Tap Copy
-                // ─────────────────────────────────────────────────────────────
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .shadow(
-                            elevation = if (colors.isDark) 4.dp else 6.dp,
-                            shape = RoundedCornerShape(20.dp),
-                            ambientColor = colors.contrastButton.copy(alpha = 0.05f),
-                            spotColor = colors.contrastButton.copy(alpha = 0.08f)
-                        )
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(colors.cardBackground)
-                        .padding(20.dp)
-                ) {
-                    Column {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Device Diagnostics",
-                                color = colors.textTitle,
-                                fontSize = 14.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(colors.primaryAccent.copy(alpha = 0.12f))
-                                    .clickable {
-                                        GleamHaptics.playSubtleClick(view)
-                                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                        clipboard?.setPrimaryClip(ClipData.newPlainText("Gleam Device Diagnostics", diagnosticSummary))
-                                        Toast.makeText(context, "Diagnostics copied to clipboard", Toast.LENGTH_SHORT).show()
-                                    }
-                                    .padding(horizontal = 10.dp, vertical = 5.dp)
-                            ) {
-                                Text(
-                                    text = "Copy",
-                                    color = colors.primaryAccent,
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        Text(
-                            text = "Hardware information you can include in your feedback to help resolve sensor issues:",
-                            color = colors.textSub,
-                            fontSize = 12.sp,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 12.dp)
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(colors.canvas.copy(alpha = 0.7f))
-                                .padding(12.dp)
-                        ) {
-                            SelectionContainer {
-                                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Text(
-                                        text = "• Model: ${Build.MANUFACTURER} ${Build.MODEL}",
-                                        color = colors.textSub,
-                                        fontSize = 11.5.sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                    Text(
-                                        text = "• Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})",
-                                        color = colors.textSub,
-                                        fontSize = 11.5.sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                    Text(
-                                        text = "• App: v${AppConstants.APP_VERSION} (#${AppConstants.APP_BUILD_NUMBER})",
-                                        color = colors.textSub,
-                                        fontSize = 11.5.sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                    Text(
-                                        text = "• Sensor: $sensorName",
-                                        color = colors.textSub,
-                                        fontSize = 11.5.sp,
-                                        fontFamily = FontFamily.Monospace
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(30.dp))
             }
         }
     }
 }
 
 @Composable
-private fun GitHubActionRow(
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit
+private fun LogOptionCheckbox(
+    label: String,
+    detail: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
 ) {
     val colors = GleamTheme.colors
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .border(1.dp, colors.trackGroove, RoundedCornerShape(14.dp))
-            .background(colors.canvas.copy(alpha = 0.5f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { onCheckedChange(!checked) }
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    color = colors.textTitle,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = subtitle,
-                    color = colors.textSub,
-                    fontSize = 11.5.sp
-                )
-            }
+        Checkbox(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = CheckboxDefaults.colors(
+                checkedColor = colors.primaryAccent,
+                uncheckedColor = colors.textMuted,
+                checkmarkColor = colors.contrastButtonText
+            )
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = "↗",
+                text = label,
+                color = colors.textTitle,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            Text(
+                text = detail,
                 color = colors.textSub,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Bold
+                fontSize = 11.5.sp
             )
         }
     }
