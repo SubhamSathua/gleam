@@ -84,48 +84,11 @@ fun TopBar(
                 ),
             contentAlignment = Alignment.Center
         ) {
-            Canvas(modifier = Modifier.size(22.dp)) {
-                val gearColor = colors.textTitle
-                val c = Offset(size.width / 2f, size.height / 2f)
-                val strokeW = 2.4.dp.toPx()
-
-                // 8 contoured teeth around perimeter
-                val outerR = 9.5.dp.toPx()
-                val innerR = 6.2.dp.toPx()
-                for (i in 0 until 8) {
-                    val angle = (i * 45f * PI / 180f).toFloat()
-                    val p1 = Offset(c.x + innerR * cos(angle), c.y + innerR * sin(angle))
-                    val p2 = Offset(c.x + outerR * cos(angle), c.y + outerR * sin(angle))
-                    drawLine(
-                        color = gearColor,
-                        start = p1,
-                        end = p2,
-                        strokeWidth = strokeW,
-                        cap = StrokeCap.Round
-                    )
-                }
-
-                // Smooth outer ring
-                drawCircle(
-                    color = gearColor,
-                    radius = innerR,
-                    center = c,
-                    style = Stroke(width = 1.8.dp.toPx())
-                )
-
-                // Central hollow aperture
-                drawCircle(
-                    color = colors.cardBackground,
-                    radius = 3.4.dp.toPx(),
-                    center = c
-                )
-                drawCircle(
-                    color = gearColor,
-                    radius = 3.4.dp.toPx(),
-                    center = c,
-                    style = Stroke(width = 1.6.dp.toPx())
-                )
-            }
+            MaterialSymbolIcon(
+                name = "settings",
+                tint = colors.textTitle,
+                size = 24.dp
+            )
         }
     }
 }

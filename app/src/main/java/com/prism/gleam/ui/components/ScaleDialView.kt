@@ -193,31 +193,11 @@ fun ScaleDialView(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Canvas(modifier = Modifier.size(26.dp)) {
-                        val strokeW = 2.8.dp.toPx()
-                        val glyphColor = if (isPoweredOn && enabled) Color.White else colors.textMuted
-                        val c = Offset(size.width / 2f, size.height / 2f)
-
-                        // Top vertical power line
-                        drawLine(
-                            color = glyphColor,
-                            start = Offset(c.x, 2.dp.toPx()),
-                            end = Offset(c.x, size.height * 0.45f),
-                            strokeWidth = strokeW,
-                            cap = StrokeCap.Round
-                        )
-
-                        // 300-deg open power circle
-                        drawArc(
-                            color = glyphColor,
-                            startAngle = -60f,
-                            sweepAngle = 300f,
-                            useCenter = false,
-                            topLeft = Offset(2.dp.toPx(), 2.dp.toPx()),
-                            size = Size(size.width - 4.dp.toPx(), size.height - 4.dp.toPx()),
-                            style = Stroke(width = strokeW, cap = StrokeCap.Round)
-                        )
-                    }
+                    MaterialSymbolIcon(
+                        name = "power_settings_new",
+                        tint = if (isPoweredOn && enabled) Color.White else colors.textMuted,
+                        size = 28.dp
+                    )
                 }
             }
         }

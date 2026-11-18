@@ -99,11 +99,10 @@ fun WhenOffBottomSheet(
                         .clickable(onClick = onDismiss),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "✕",
-                        color = colors.textSub,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Bold
+                    MaterialSymbolIcon(
+                        name = "close",
+                        tint = colors.textSub,
+                        size = 18.dp
                     )
                 }
             }

@@ -175,23 +175,11 @@ fun FeedbackScreen(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Canvas(modifier = Modifier.size(16.dp)) {
-                        val strokeW = 2.4.dp.toPx()
-                        drawLine(
-                            color = colors.textTitle,
-                            start = Offset(size.width * 0.65f, size.height * 0.15f),
-                            end = Offset(size.width * 0.25f, size.height * 0.50f),
-                            strokeWidth = strokeW,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = colors.textTitle,
-                            start = Offset(size.width * 0.25f, size.height * 0.50f),
-                            end = Offset(size.width * 0.65f, size.height * 0.85f),
-                            strokeWidth = strokeW,
-                            cap = StrokeCap.Round
-                        )
-                    }
+                    MaterialSymbolIcon(
+                        name = "arrow_back",
+                        tint = colors.textTitle,
+                        size = 20.dp
+                    )
                 }
 
                 Spacer(modifier = Modifier.width(12.dp))
@@ -333,11 +321,10 @@ fun FeedbackScreen(
                             .clickable { showLogsModal = false },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "✕",
-                            color = colors.textSub,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
+                        MaterialSymbolIcon(
+                            name = "close",
+                            tint = colors.textSub,
+                            size = 18.dp
                         )
                     }
                 }

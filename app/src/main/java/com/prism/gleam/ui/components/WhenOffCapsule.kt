@@ -124,30 +124,11 @@ fun WhenOffCapsule(
                     .background(colors.canvas),
                 contentAlignment = Alignment.Center
             ) {
-                androidx.compose.foundation.Canvas(modifier = Modifier.size(22.dp)) {
-                    val strokeW = 2.2.dp.toPx()
-                    drawCircle(
-                        color = colors.primaryAccent,
-                        radius = size.width / 2f - strokeW / 2f,
-                        style = Stroke(width = strokeW)
-                    )
-                    // Clock hands
-                    val c = Offset(size.width / 2f, size.height / 2f)
-                    drawLine(
-                        color = colors.primaryAccent,
-                        start = c,
-                        end = Offset(c.x, c.y - 6.dp.toPx()),
-                        strokeWidth = strokeW,
-                        cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        color = colors.primaryAccent,
-                        start = c,
-                        end = Offset(c.x + 5.dp.toPx(), c.y),
-                        strokeWidth = strokeW,
-                        cap = StrokeCap.Round
-                    )
-                }
+                MaterialSymbolIcon(
+                    name = "schedule",
+                    tint = colors.primaryAccent,
+                    size = 22.dp
+                )
             }
 
             Spacer(modifier = Modifier.width(14.dp))
@@ -170,7 +151,7 @@ fun WhenOffCapsule(
                 )
             }
 
-            // Right Circular Button with ">" Arrow
+            // Right Circular Button with Chevron Arrow
             Box(
                 modifier = Modifier
                     .size(44.dp)
@@ -178,25 +159,11 @@ fun WhenOffCapsule(
                     .background(colors.contrastButton),
                 contentAlignment = Alignment.Center
             ) {
-                androidx.compose.foundation.Canvas(modifier = Modifier.size(14.dp)) {
-                    val strokeW = 2.4.dp.toPx()
-                    val arrowColor = colors.contrastButtonText
-                    // Right chevron >
-                    drawLine(
-                        color = arrowColor,
-                        start = Offset(3.dp.toPx(), 1.dp.toPx()),
-                        end = Offset(10.dp.toPx(), size.height / 2f),
-                        strokeWidth = strokeW,
-                        cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        color = arrowColor,
-                        start = Offset(10.dp.toPx(), size.height / 2f),
-                        end = Offset(3.dp.toPx(), size.height - 1.dp.toPx()),
-                        strokeWidth = strokeW,
-                        cap = StrokeCap.Round
-                    )
-                }
+                MaterialSymbolIcon(
+                    name = "chevron_right",
+                    tint = colors.contrastButtonText,
+                    size = 22.dp
+                )
             }
         }
     }

@@ -100,30 +100,11 @@ fun AboutScreen(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Canvas(modifier = Modifier.size(18.dp)) {
-                        val strokeW = 2.2.dp.toPx()
-                        drawLine(
-                            color = colors.textTitle,
-                            start = Offset(size.width * 0.8f, size.height * 0.5f),
-                            end = Offset(size.width * 0.2f, size.height * 0.5f),
-                            strokeWidth = strokeW,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = colors.textTitle,
-                            start = Offset(size.width * 0.45f, size.height * 0.2f),
-                            end = Offset(size.width * 0.18f, size.height * 0.5f),
-                            strokeWidth = strokeW,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = colors.textTitle,
-                            start = Offset(size.width * 0.18f, size.height * 0.5f),
-                            end = Offset(size.width * 0.45f, size.height * 0.8f),
-                            strokeWidth = strokeW,
-                            cap = StrokeCap.Round
-                        )
-                    }
+                    MaterialSymbolIcon(
+                        name = "arrow_back",
+                        tint = colors.textTitle,
+                        size = 22.dp
+                    )
                 }
 
                 Spacer(modifier = Modifier.width(12.dp))
@@ -315,11 +296,10 @@ fun AboutScreen(
                             .clickable { showLicensesSheet = false },
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = "✕",
-                            color = colors.textSub,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.Bold
+                        MaterialSymbolIcon(
+                            name = "close",
+                            tint = colors.textSub,
+                            size = 18.dp
                         )
                     }
                 }
@@ -432,78 +412,16 @@ private fun AboutActionRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Canvas(modifier = Modifier.size(20.dp)) {
-                val strokeW = 1.8.dp.toPx()
-                val iconColor = colors.textSub
-                when (iconType) {
-                    AboutIconType.FEEDBACK -> {
-                        // Speech bubble
-                        drawRoundRect(
-                            color = iconColor,
-                            topLeft = Offset(size.width * 0.1f, size.height * 0.14f),
-                            size = size.copy(width = size.width * 0.8f, height = size.height * 0.62f),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(3.dp.toPx(), 3.dp.toPx()),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeW)
-                        )
-                        drawLine(
-                            color = iconColor,
-                            start = Offset(size.width * 0.25f, size.height * 0.76f),
-                            end = Offset(size.width * 0.15f, size.height * 0.9f),
-                            strokeWidth = strokeW,
-                            cap = StrokeCap.Round
-                        )
-                    }
-                    AboutIconType.PRIVACY -> {
-                        // Shield outline
-                        val path = androidx.compose.ui.graphics.Path().apply {
-                            moveTo(size.width * 0.5f, size.height * 0.1f)
-                            lineTo(size.width * 0.85f, size.height * 0.26f)
-                            lineTo(size.width * 0.85f, size.height * 0.52f)
-                            cubicTo(
-                                size.width * 0.85f, size.height * 0.74f,
-                                size.width * 0.5f, size.height * 0.9f,
-                                size.width * 0.5f, size.height * 0.9f
-                            )
-                            cubicTo(
-                                size.width * 0.5f, size.height * 0.9f,
-                                size.width * 0.15f, size.height * 0.74f,
-                                size.width * 0.15f, size.height * 0.52f
-                            )
-                            lineTo(size.width * 0.15f, size.height * 0.26f)
-                            close()
-                        }
-                        drawPath(
-                            path = path,
-                            color = iconColor,
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeW)
-                        )
-                    }
-                    AboutIconType.LICENSE -> {
-                        // Document outline
-                        drawRoundRect(
-                            color = iconColor,
-                            topLeft = Offset(size.width * 0.18f, size.height * 0.1f),
-                            size = size.copy(width = size.width * 0.64f, height = size.height * 0.8f),
-                            cornerRadius = androidx.compose.ui.geometry.CornerRadius(2.5.dp.toPx(), 2.5.dp.toPx()),
-                            style = androidx.compose.ui.graphics.drawscope.Stroke(width = strokeW)
-                        )
-                        drawLine(
-                            color = iconColor,
-                            start = Offset(size.width * 0.34f, size.height * 0.42f),
-                            end = Offset(size.width * 0.66f, size.height * 0.42f),
-                            strokeWidth = strokeW,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = iconColor,
-                            start = Offset(size.width * 0.34f, size.height * 0.62f),
-                            end = Offset(size.width * 0.66f, size.height * 0.62f),
-                            strokeWidth = strokeW,
-                            cap = StrokeCap.Round
-                        )
-                    }
-                }
+            val iconName = when (iconType) {
+                AboutIconType.FEEDBACK -> "chat"
+                AboutIconType.PRIVACY -> "shield"
+                AboutIconType.LICENSE -> "description"
             }
+            MaterialSymbolIcon(
+                name = iconName,
+                tint = colors.textSub,
+                size = 20.dp
+            )
 
             Spacer(modifier = Modifier.width(14.dp))
 

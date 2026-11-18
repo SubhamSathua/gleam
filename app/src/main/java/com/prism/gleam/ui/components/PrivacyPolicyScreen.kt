@@ -55,15 +55,13 @@ fun PrivacyPolicyScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-        ) {
-            // Header with Back Chevron
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Sticky Header with Back Arrow
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.canvas)
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -87,23 +85,11 @@ fun PrivacyPolicyScreen(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Canvas(modifier = Modifier.size(16.dp)) {
-                        val strokeW = 2.4.dp.toPx()
-                        drawLine(
-                            color = colors.textTitle,
-                            start = Offset(size.width * 0.65f, size.height * 0.15f),
-                            end = Offset(size.width * 0.25f, size.height * 0.50f),
-                            strokeWidth = strokeW,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = colors.textTitle,
-                            start = Offset(size.width * 0.25f, size.height * 0.50f),
-                            end = Offset(size.width * 0.65f, size.height * 0.85f),
-                            strokeWidth = strokeW,
-                            cap = StrokeCap.Round
-                        )
-                    }
+                    MaterialSymbolIcon(
+                        name = "arrow_back",
+                        tint = colors.textTitle,
+                        size = 20.dp
+                    )
                 }
 
                 Spacer(modifier = Modifier.width(16.dp))
@@ -125,14 +111,21 @@ fun PrivacyPolicyScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 6.dp, bottom = 16.dp)
+            ) {
 
             // Selectable Text Container
             SelectionContainer {
                 Column {
                     PrivacySectionCard(
-                        title = "Zero Network Permissions",
-                        summary = "Gleam does not declare or request the android.permission.INTERNET permission. It is technically impossible for the application to send your data, light sensor readings, or telemetry over the internet to any external server."
+                        title = "On-Device Brightness Control",
+                        summary = "All brightness adjustments and ambient light sensor reads run strictly on your device. Internet access is only used if you explicitly open the optional Send Feedback form."
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -160,12 +153,13 @@ fun PrivacyPolicyScreen(
 
                     PrivacySectionCard(
                         title = "Contact & Compliance",
-                        summary = "If you have questions regarding this privacy policy or our open-source privacy architecture, contact the maintainers at support@prism.gleam."
+                        summary = "If you have questions regarding this privacy policy or our open-source privacy architecture, reach out via GitHub or contact contact.hefty730@slmail.me."
                     )
                 }
             }
 
             Spacer(modifier = Modifier.height(30.dp))
+            }
         }
     }
 }

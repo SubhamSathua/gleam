@@ -78,15 +78,13 @@ fun PermissionsScreen(
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(scrollState)
-                .padding(horizontal = 20.dp, vertical = 16.dp)
-        ) {
-            // Header
+        Column(modifier = Modifier.fillMaxSize()) {
+            // Sticky Header
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(colors.canvas)
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
@@ -110,23 +108,11 @@ fun PermissionsScreen(
                         ),
                     contentAlignment = Alignment.Center
                 ) {
-                    Canvas(modifier = Modifier.size(16.dp)) {
-                        val strokeW = 2.4.dp.toPx()
-                        drawLine(
-                            color = colors.textTitle,
-                            start = Offset(size.width * 0.65f, size.height * 0.15f),
-                            end = Offset(size.width * 0.25f, size.height * 0.50f),
-                            strokeWidth = strokeW,
-                            cap = StrokeCap.Round
-                        )
-                        drawLine(
-                            color = colors.textTitle,
-                            start = Offset(size.width * 0.25f, size.height * 0.50f),
-                            end = Offset(size.width * 0.65f, size.height * 0.85f),
-                            strokeWidth = strokeW,
-                            cap = StrokeCap.Round
-                        )
-                    }
+                    MaterialSymbolIcon(
+                        name = "arrow_back",
+                        tint = colors.textTitle,
+                        size = 20.dp
+                    )
                 }
 
                 Spacer(modifier = Modifier.width(16.dp))
@@ -148,7 +134,14 @@ fun PermissionsScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState)
+                    .padding(horizontal = 20.dp)
+                    .padding(top = 6.dp, bottom = 16.dp)
+            ) {
 
             // Distinct System Diagnostic Health Banner
             Box(
@@ -295,6 +288,7 @@ fun PermissionsScreen(
             )
 
             Spacer(modifier = Modifier.height(30.dp))
+            }
         }
     }
 }

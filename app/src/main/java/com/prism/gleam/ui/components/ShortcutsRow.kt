@@ -65,40 +65,11 @@ fun ShortcutsRow(
                 modifier = Modifier.weight(1f),
                 onClick = onWidgetClick
             ) {
-                // 4-grid widget icon
-                Canvas(modifier = Modifier.size(20.dp)) {
-                    val s = 8.dp.toPx()
-                    val strokeW = 2.dp.toPx()
-                    val iconColor = colors.textTitle
-                    drawRoundRect(
-                        color = iconColor,
-                        topLeft = Offset(0f, 0f),
-                        size = Size(s, s),
-                        cornerRadius = CornerRadius(2.dp.toPx()),
-                        style = Stroke(width = strokeW)
-                    )
-                    drawRoundRect(
-                        color = iconColor,
-                        topLeft = Offset(size.width - s, 0f),
-                        size = Size(s, s),
-                        cornerRadius = CornerRadius(2.dp.toPx()),
-                        style = Stroke(width = strokeW)
-                    )
-                    drawRoundRect(
-                        color = iconColor,
-                        topLeft = Offset(0f, size.height - s),
-                        size = Size(s, s),
-                        cornerRadius = CornerRadius(2.dp.toPx()),
-                        style = Stroke(width = strokeW)
-                    )
-                    drawRoundRect(
-                        color = iconColor,
-                        topLeft = Offset(size.width - s, size.height - s),
-                        size = Size(s, s),
-                        cornerRadius = CornerRadius(2.dp.toPx()),
-                        style = Stroke(width = strokeW)
-                    )
-                }
+                MaterialSymbolIcon(
+                    name = "widgets",
+                    tint = colors.textTitle,
+                    size = 24.dp
+                )
             }
 
             // Card 2: Shortcut
@@ -108,43 +79,11 @@ fun ShortcutsRow(
                 modifier = Modifier.weight(1f),
                 onClick = onShortcutClick
             ) {
-                // External launch / shortcut arrow icon
-                Canvas(modifier = Modifier.size(20.dp)) {
-                    val strokeW = 2.dp.toPx()
-                    val iconColor = colors.textTitle
-                    // Box corner
-                    val path = Path().apply {
-                        moveTo(size.width * 0.45f, 0f)
-                        lineTo(0f, 0f)
-                        lineTo(0f, size.height)
-                        lineTo(size.width, size.height)
-                        lineTo(size.width, size.height * 0.55f)
-                    }
-                    drawPath(path = path, color = iconColor, style = Stroke(width = strokeW, cap = StrokeCap.Round))
-
-                    // Arrow
-                    drawLine(
-                        color = iconColor,
-                        start = Offset(size.width * 0.4f, size.height * 0.6f),
-                        end = Offset(size.width, 0f),
-                        strokeWidth = strokeW,
-                        cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        color = iconColor,
-                        start = Offset(size.width * 0.55f, 0f),
-                        end = Offset(size.width, 0f),
-                        strokeWidth = strokeW,
-                        cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        color = iconColor,
-                        start = Offset(size.width, size.height * 0.45f),
-                        end = Offset(size.width, 0f),
-                        strokeWidth = strokeW,
-                        cap = StrokeCap.Round
-                    )
-                }
+                MaterialSymbolIcon(
+                    name = "open_in_new",
+                    tint = colors.textTitle,
+                    size = 24.dp
+                )
             }
 
             // Card 3: Tile
@@ -154,21 +93,11 @@ fun ShortcutsRow(
                 modifier = Modifier.weight(1f),
                 onClick = onTileClick
             ) {
-                // Quick settings lightning / tile icon
-                Canvas(modifier = Modifier.size(20.dp)) {
-                    val strokeW = 2.dp.toPx()
-                    val iconColor = colors.textTitle
-                    val path = Path().apply {
-                        moveTo(size.width * 0.55f, 0f)
-                        lineTo(0f, size.height * 0.55f)
-                        lineTo(size.width * 0.45f, size.height * 0.55f)
-                        lineTo(size.width * 0.35f, size.height)
-                        lineTo(size.width, size.height * 0.45f)
-                        lineTo(size.width * 0.55f, size.height * 0.45f)
-                        close()
-                    }
-                    drawPath(path = path, color = iconColor, style = Stroke(width = strokeW, cap = StrokeCap.Round))
-                }
+                MaterialSymbolIcon(
+                    name = "bolt",
+                    tint = colors.textTitle,
+                    size = 24.dp
+                )
             }
         }
     }
