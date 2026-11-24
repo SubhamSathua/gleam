@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,6 +52,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.mikepenz.aboutlibraries.ui.compose.LibraryDefaults
+import com.mikepenz.aboutlibraries.ui.compose.android.produceLibraries
+import com.mikepenz.aboutlibraries.ui.compose.m3.LibrariesContainer
+import com.mikepenz.aboutlibraries.ui.compose.m3.libraryColors
 import com.prism.gleam.AppConstants
 import com.prism.gleam.R
 import com.prism.gleam.ui.theme.GleamTheme
@@ -264,6 +269,7 @@ fun AboutScreen(
 
     if (showLicensesSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+        val libraries by produceLibraries(R.raw.aboutlibraries)
         ModalBottomSheet(
             onDismissRequest = { showLicensesSheet = false },
             sheetState = sheetState,
@@ -273,9 +279,9 @@ fun AboutScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 22.dp)
-                    .padding(bottom = 32.dp)
+                    .fillMaxHeight(0.85f)
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 16.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -304,46 +310,9 @@ fun AboutScreen(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(14.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = AppConstants.OSS_LICENSE_NAME,
-                        color = colors.textTitle,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Box(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(Color(0xFF10B981).copy(alpha = 0.15f))
-                            .padding(horizontal = 9.dp, vertical = 3.dp)
-                    ) {
-                        Text(
-                            text = "Free & Open Source",
-                            color = Color(0xFF10B981),
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "Gleam is 100% free software. You can inspect, modify, and share the source code freely under the Apache License 2.0, provided as-is without warranty.",
-                    color = colors.textSub,
-                    fontSize = 12.5.sp,
-                    lineHeight = 18.sp
-                )
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
@@ -356,33 +325,43 @@ fun AboutScreen(
                                 context.startActivity(intent)
                             } catch (_: Exception) {}
                         }
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    Column {
+                        Text(
+                            text = "Gleam • ${AppConstants.OSS_LICENSE_NAME}",
+                            color = colors.textTitle,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            text = "View source code on GitHub",
+                            color = colors.textSub,
+                            fontSize = 11.5.sp
+                        )
+                    }
                     Text(
-                        text = "View Source on GitHub ↗",
+                        text = "↗",
                         color = colors.primaryAccent,
-                        fontSize = 13.5.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Bold
                     )
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-                Text(
-                    text = "Built With",
-                    color = colors.textTitle,
-                    fontSize = 13.5.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "• Jetpack Compose & Material 3 (Apache 2.0)\n• AndroidX Core & Activity KTX (Apache 2.0)\n• Kotlin Standard Library (Apache 2.0)",
-                    color = colors.textSub,
-                    fontSize = 12.sp,
-                    lineHeight = 19.sp
+                LibrariesContainer(
+                    libraries = libraries,
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    colors = LibraryDefaults.libraryColors(
+                        libraryBackgroundColor = colors.canvas,
+                        libraryContentColor = colors.textTitle,
+                        dialogConfirmButtonColor = colors.primaryAccent
+                    )
                 )
             }
         }
