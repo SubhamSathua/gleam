@@ -523,7 +523,25 @@ fun GleamMainScreen(
                     onTileClick = {
                         if (isPermissionGranted) {
                             GleamHaptics.playSubtleClick(view)
-                            Toast.makeText(context, "Pull down notification shade to add & use Gleam Sun quick tile", Toast.LENGTH_LONG).show()
+                            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                                val statusBarManager = context.getSystemService(android.app.StatusBarManager::class.java)
+                                val tileComponent = android.content.ComponentName(
+                                    context,
+                                    com.prism.gleam.service.GleamTileService::class.java
+                                )
+                                statusBarManager?.requestAddTileService(
+                                    tileComponent,
+                                    "Gleam",
+                                    android.graphics.drawable.Icon.createWithResource(context, R.drawable.ic_sun_tile),
+                                    context.mainExecutor
+                                ) { result ->
+                                    if (result == android.app.StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED) {
+                                        Toast.makeText(context, "Gleam tile is already on your Quick Settings panel", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            } else {
+                                Toast.makeText(context, "Pull down notification shade to add Gleam quick tile", Toast.LENGTH_LONG).show()
+                            }
                         }
                     }
                 )

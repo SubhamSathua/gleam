@@ -64,12 +64,9 @@ fun PermissionsScreen(
     BackHandler(onBack = onBack)
 
     val hasWriteSettings = canWriteSystemSettings(context)
-    val hasNotifications = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-    } else true
 
-    val totalCount = 3
-    val grantedCount = listOf(hasWriteSettings, true, hasNotifications).count { it }
+    val totalCount = 2
+    val grantedCount = listOf(hasWriteSettings, true).count { it }
 
     Box(
         modifier = modifier
@@ -259,31 +256,6 @@ fun PermissionsScreen(
                         data = Uri.parse("package:${context.packageName}")
                     }
                     context.startActivity(intent)
-                }
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Permission Card 3: POST_NOTIFICATIONS
-            PermissionDetailCard(
-                title = "Status Bar Quick Tile Alerts",
-                apiConstant = "android.permission.POST_NOTIFICATIONS",
-                purpose = "Allows adding Gleam to your Android quick settings pull-down shade for 1-tap sunlight boost without opening the app.",
-                isGranted = hasNotifications,
-                buttonLabel = "Open Notification Settings",
-                onClick = {
-                    GleamHaptics.playSubtleClick(view)
-                    try {
-                        val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                        }
-                        context.startActivity(intent)
-                    } catch (_: Exception) {
-                        val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                            data = Uri.parse("package:${context.packageName}")
-                        }
-                        context.startActivity(intent)
-                    }
                 }
             )
 

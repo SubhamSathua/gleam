@@ -11,32 +11,68 @@ import android.view.View
 import com.prism.gleam.data.GleamPreferences
 
 /**
- * High-performance tactile haptic utility tuned for both premium (LRA) and budget (ERM) motors.
+ * Tactile haptic utility tuned for both LRA and ERM vibration motors.
  *
- * - ON: Solid, punchy mechanical switch engagement (Confirm / Heavy click)
- * - OFF: Softer, damped release tick (Reject / Clock tick)
- *
- * Respects user's Vibration Setting and ensures guaranteed physical haptic response
- * across all Android OEMs (including Samsung One UI).
+ * Uses direct Vibrator hardware invocation with USAGE_MEDIA on Android 13+
+ * so vibrations are not silently dropped when system Touch Feedback is muted,
+ * while strictly respecting Gleam's own Vibration preference toggle.
  */
 object GleamHaptics {
+
+    private fun getVibrator(context: Context): Vibrator? {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
+            manager?.defaultVibrator
+        } else {
+            @Suppress("DEPRECATION")
+            context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
+        }
+    }
+
+    private fun vibrateHardware(context: Context, durationMs: Long, amplitude: Int) {
+        try {
+            val vibrator = getVibrator(context) ?: return
+            if (!vibrator.hasVibrator()) return
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val safeAmplitude = if (vibrator.hasAmplitudeControl()) {
+                    amplitude.coerceIn(1, 255)
+                } else {
+                    VibrationEffect.DEFAULT_AMPLITUDE
+                }
+                val effect = VibrationEffect.createOneShot(durationMs, safeAmplitude)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val attrs = VibrationAttributes.Builder()
+                        .setUsage(VibrationAttributes.USAGE_MEDIA)
+                        .build()
+                    vibrator.vibrate(effect, attrs)
+                } else {
+                    vibrator.vibrate(effect)
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                vibrator.vibrate(durationMs)
+            }
+        } catch (_: Exception) {
+            // Silently ignore if device has no vibrator hardware
+        }
+    }
 
     fun playPowerToggle(view: View, context: Context, isTurningOn: Boolean) {
         if (!GleamPreferences.isHapticFeedback(context)) return
 
-        // 1. Primary: Use Android Framework View Haptic Constants
         val constant = if (isTurningOn) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) { // API 34
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 HapticFeedbackConstants.TOGGLE_ON
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) { // API 30
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 HapticFeedbackConstants.CONFIRM
             } else {
                 HapticFeedbackConstants.CONTEXT_CLICK
             }
         } else {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) { // API 34
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 HapticFeedbackConstants.TOGGLE_OFF
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) { // API 30
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 HapticFeedbackConstants.REJECT
             } else {
                 HapticFeedbackConstants.CLOCK_TICK
@@ -48,51 +84,23 @@ object GleamHaptics {
             HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
         )
 
-        // 2. Direct Hardware Vibrator invocation:
-        // Many Android devices (especially Samsung One UI) silently swallow view haptics
-        // if system-wide "touch vibration" is toggled off in device settings.
-        // Direct vibrator invocation guarantees physical sensation.
-        try {
-            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as? VibratorManager
-                manager?.defaultVibrator
-            } else {
-                @Suppress("DEPRECATION")
-                context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
-            }
-
-            if (vibrator != null && vibrator.hasVibrator()) {
-                val duration = if (isTurningOn) 36L else 18L
-                val amplitude = if (isTurningOn) 220 else 150
-
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    val effect = VibrationEffect.createOneShot(duration, amplitude)
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        val attrs = VibrationAttributes.Builder()
-                            .setUsage(VibrationAttributes.USAGE_HARDWARE_FEEDBACK)
-                            .build()
-                        vibrator.vibrate(effect, attrs)
-                    } else {
-                        vibrator.vibrate(effect)
-                    }
-                } else {
-                    @Suppress("DEPRECATION")
-                    vibrator.vibrate(duration)
-                }
-            }
-        } catch (_: Exception) {
-            // Silently ignore if device has no vibrator hardware
-        }
+        // 55ms / 40ms ensures ERM motors (e.g., Galaxy M-series) spin up reliably
+        val duration = if (isTurningOn) 55L else 40L
+        val amplitude = if (isTurningOn) 255 else 190
+        vibrateHardware(context, duration, amplitude)
     }
 
     /**
      * Subtle tactile tick for secondary UI interactions (cards, shortcuts, options)
      */
     fun playSubtleClick(view: View, context: Context? = null) {
-        if (context != null && !GleamPreferences.isHapticFeedback(context)) return
+        val ctx = context ?: view.context
+        if (!GleamPreferences.isHapticFeedback(ctx)) return
+
         view.performHapticFeedback(
             HapticFeedbackConstants.KEYBOARD_TAP,
             HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING
         )
+        vibrateHardware(ctx, durationMs = 24L, amplitude = 160)
     }
 }
