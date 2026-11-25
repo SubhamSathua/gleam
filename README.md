@@ -6,6 +6,23 @@
 </p>
 
 <p align="center">
+  <!--DownloadLinks-->
+  <table align="center" border="0" cellpadding="0" cellspacing="8" style="border: none; background: transparent;">
+    <tr style="border: none; background: transparent;">
+      <td align="center" style="border: none; background: transparent;">
+        <a href="https://github.com/SubhamSathua/gleam/releases">
+          <img src=".github/assets/badge_github.png" alt="Get it on GitHub" height="60">
+        </a>
+      </td>
+      <td align="center" style="border: none; background: transparent;">
+        <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/SubhamSathua/gleam">
+          <img src=".github/assets/badge_obtainium.png" alt="Get it on Obtainium" height="60">
+        </a>
+      </td>
+    </tr>
+  </table>
+</p>
+<p align="center">
   <a href="#-how-to-install">Installation</a> • <a href="#-screenshots">Screenshots</a>
 </p>
 
@@ -17,9 +34,9 @@ Digging through **system menus** or **swiping down** multiple times just to togg
 ---
 
 ## # Index
+- [Installation and Download](#-how-to-install)
 - [Screenshots](#-screenshots)
 - [Features](#-features)
-- [Installation and Download](#-how-to-install)
 - [Contribute](#-how-to-contribute)
 - [Requirements](#-requirements)
 - [Troubleshooting](#-troubleshooting)
@@ -31,6 +48,20 @@ Digging through **system menus** or **swiping down** multiple times just to togg
 
 ---
 
+## # How to install
+
+> **Download:** [Get the latest release here](https://github.com/SubhamSathua/gleam/releases)
+
+1. **Download APK:** Download `Gleam-1.2.4-universal.apk` (or the build for your device ABI: `arm64-v8a`, `armeabi-v7a`, or `x86_64`) from the releases page.
+2. **Install on Device:** Open the downloaded APK on your Android device and confirm installation.
+3. **Grant Permission:**
+   - Launch Gleam.
+   - Tap the red permission banner or toggle the power button.
+   - Enable "Allow modifying system settings" so Gleam can adjust the screen backlight.
+4. **Toggle Brightness:** Tap the central power button to switch Gleam ON or OFF, or use the home widget, shortcut, or Quick Settings tile.
+
+---
+
 ## # Screenshots
 > [!NOTE] 
 > [All Screenshots](.github/screenshots/Screenshots.md)
@@ -39,6 +70,7 @@ Digging through **system menus** or **swiping down** multiple times just to togg
 | :---: | :---: |
 | <img src=".github/screenshots/home.png" width="200" alt="Home" /> | <img src=".github/screenshots/widget-settings.png" width="200" alt="Widget Settings" /> |
 | <img src=".github/screenshots/widget.png" width="200" alt="Widget" /> | <img src=".github/screenshots/all-shortcuts.png" width="200" alt="All Shortcuts" /> |
+
 ---
 
 ## # Features
@@ -48,20 +80,6 @@ Digging through **system menus** or **swiping down** multiple times just to togg
 - **Tactile Dial Interface:** Control brightness levels with spring physics and zero visual latency.
 - **Zero Network Permissions:** Operates completely offline with 100% on-device privacy.
 - **Quick Settings Tile:** Toggle brightness boost with one tap from the notification shade or home screen.
-
----
-
-## # How to install
-
-> **Download:** [Get the latest release here](https://github.com/SubhamSathua/gleam/releases)
-
-1. **Download APK:** Download the latest `app-debug.apk` or release build from the releases page.
-2. **Install on Device:** Open the downloaded APK on your Android device and confirm installation.
-3. **Grant Permission:**
-   - Launch Gleam.
-   - Tap the red permission banner or toggle the power button.
-   - Enable "Allow modifying system settings" so Gleam can adjust the screen backlight.
-4. **Start Boosting:** Tap the central power button to activate automated sunlight boost.
 
 ---
 
