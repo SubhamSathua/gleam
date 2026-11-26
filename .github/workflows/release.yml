@@ -3,17 +3,28 @@ name: Build & Release
 on:
   push:
     tags:
-      - 'v*.*.*'
-      - '[0-9]+.[0-9]+.[0-9]+'
+      - 'v*'
+      - '[0-9]+.[0-9]+.[0-9]+*'
   workflow_dispatch:
     inputs:
       version:
-        description: 'Release Version (e.g., 1.0.0 - no beta)'
-        required: true
-        default: '1.0.0'
+        description: 'Release Version (e.g., 1.2.4 or 1.3.0-alpha.1)'
+        required: false
+        default: ''
+      flavor:
+        description: 'Optional Product Flavor (leave blank for default)'
+        required: false
+        default: ''
+      prerelease:
+        description: 'Mark as Pre-release (auto-detected for alpha/beta/rc/dev tags)'
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   build-and-release:
@@ -26,19 +37,86 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Determine Version
-        id: get_version
+      - name: Detect Project Metadata, Version & Release Type
+        id: meta
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          # 1. Detect App Name from settings.gradle(.kts), fallback to repo name
+          APP_NAME="${GITHUB_REPOSITORY#*/}"
+          for f in settings.gradle.kts settings.gradle; do
+            if [ -f "$f" ]; then
+              PARSED=$(grep -oE 'rootProject\.name\s*=\s*["'\''][^"'\'']+["'\'']' "$f" | head -n1 | sed -E 's/.*["'\'']([^"'\'']+)["'\''].*/\1/' || true)
+              if [ -n "$PARSED" ]; then
+                APP_NAME="$PARSED"
+                break
+              fi
+            fi
+          done
+          APP_NAME=$(echo "$APP_NAME" | tr ' ' '-')
+
+          # 2. Determine Version (input -> tag -> build.gradle -> 1.0.0)
+          RAW_VER=""
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ github.event.inputs.version }}" ]; then
             RAW_VER="${{ github.event.inputs.version }}"
-          else
+          elif [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             RAW_VER="${GITHUB_REF#refs/tags/}"
           fi
-          # Strip leading 'v' if present
+
+          if [ -z "$RAW_VER" ]; then
+            for gf in app/build.gradle.kts app/build.gradle; do
+              if [ -f "$gf" ]; then
+                RAW_VER=$(grep -oE 'versionName\s*=?\s*["'\''][^"'\'']+["'\'']' "$gf" | head -n1 | sed -E 's/.*["'\'']([^"'\'']+)["'\''].*/\1/' || true)
+                [ -n "$RAW_VER" ] && break
+              fi
+            done
+          fi
+
+          RAW_VER="${RAW_VER:-1.0.0}"
           CLEAN_VER="${RAW_VER#v}"
-          echo "VERSION=${CLEAN_VER}" >> $GITHUB_OUTPUT
-          echo "TAG_NAME=v${CLEAN_VER}" >> $GITHUB_OUTPUT
-          echo "Building Gleam version ${CLEAN_VER}"
+          CLEAN_VER="${CLEAN_VER#V}"
+          TAG_NAME="v${CLEAN_VER}"
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG_NAME="${GITHUB_REF#refs/tags/}"
+          fi
+
+          # 3. Determine Gradle Task & Pre-release status
+          FLAVOR="${{ github.event.inputs.flavor }}"
+          if [ -z "$FLAVOR" ]; then
+            # If tag contains a flavor defined in productFlavors (e.g. v1.2.4-pro), auto-select it
+            for gf in app/build.gradle.kts app/build.gradle; do
+              if [ -f "$gf" ] && grep -q "productFlavors" "$gf"; then
+                DEFINED_FLAVORS=$(awk '/productFlavors\s*\{/,/\}/' "$gf" | grep -oE '^\s*(create\(["'\''][a-zA-Z0-9_]+["'\'']\)|[a-zA-Z0-9_]+)\s*\{' | sed -E 's/.*create\(["'\'']([^"'\'']+)["'\'']\).*/\1/; s/^\s*([a-zA-Z0-9_]+)\s*\{/\1/' || true)
+                for df in $DEFINED_FLAVORS; do
+                  if echo "$CLEAN_VER" | grep -qiE "(^|-)${df}(-|$)"; then
+                    FLAVOR="$df"
+                    break
+                  fi
+                done
+                break
+              fi
+            done
+          fi
+
+          if [ -n "$FLAVOR" ]; then
+            FLAVOR_CAP="$(tr '[:lower:]' '[:upper:]' <<< "${FLAVOR:0:1}")${FLAVOR:1}"
+            GRADLE_TASK="assemble${FLAVOR_CAP}Release"
+          else
+            GRADLE_TASK="assembleRelease"
+          fi
+
+          IS_PRERELEASE="false"
+          if [ "${{ github.event.inputs.prerelease }}" = "true" ]; then
+            IS_PRERELEASE="true"
+          elif echo "${CLEAN_VER} ${FLAVOR}" | grep -iqE "(alpha|beta|rc|preview|dev|staging)"; then
+            IS_PRERELEASE="true"
+          fi
+
+          echo "APP_NAME=${APP_NAME}" >> "$GITHUB_OUTPUT"
+          echo "VERSION=${CLEAN_VER}" >> "$GITHUB_OUTPUT"
+          echo "TAG_NAME=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "FLAVOR=${FLAVOR}" >> "$GITHUB_OUTPUT"
+          echo "GRADLE_TASK=${GRADLE_TASK}" >> "$GITHUB_OUTPUT"
+          echo "IS_PRERELEASE=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
+          echo "Building ${APP_NAME} ${TAG_NAME} (${GRADLE_TASK}, prerelease=${IS_PRERELEASE})"
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -52,55 +130,131 @@ jobs:
       - name: Grant Execute Permission to Gradlew
         run: chmod +x gradlew
 
-      - name: Build Release APKs (All Variants)
-        run: ./gradlew assembleRelease --stacktrace
+      - name: Build Release APKs
+        run: ./gradlew ${{ steps.meta.outputs.GRADLE_TASK }} --stacktrace
 
-      - name: Prepare Release Artifacts
-        id: prepare_artifacts
+      - name: Sign & Package Release APKs
+        id: package
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          VER="${{ steps.get_version.outputs.VERSION }}"
+          APP_NAME="${{ steps.meta.outputs.APP_NAME }}"
+          VER="${{ steps.meta.outputs.VERSION }}"
+          FLAVOR="${{ steps.meta.outputs.FLAVOR }}"
           DEST_DIR="build/releases/${VER}"
           mkdir -p "${DEST_DIR}"
 
-          SRC_DIR="app/build/outputs/apk/release"
-
-          # Copy and rename APK variants with clean naming
-          cp "${SRC_DIR}/app-universal-release.apk" "${DEST_DIR}/Gleam-${VER}-universal.apk"
-          cp "${SRC_DIR}/app-arm64-v8a-release.apk" "${DEST_DIR}/Gleam-${VER}-arm64-v8a.apk"
-          cp "${SRC_DIR}/app-armeabi-v7a-release.apk" "${DEST_DIR}/Gleam-${VER}-armeabi-v7a.apk"
-          cp "${SRC_DIR}/app-x86_64-release.apk" "${DEST_DIR}/Gleam-${VER}-x86_64.apk"
-
-          echo "Packaged APK Variants for ${VER}:"
-          ls -la "${DEST_DIR}"
-
-      - name: Load Release Notes
-        id: release_notes
-        run: |
-          VER="${{ steps.get_version.outputs.VERSION }}"
-          NOTE_FILE=".github/releases/${VER}.md"
-
-          if [ -f "$NOTE_FILE" ]; then
-            echo "Found release notes at ${NOTE_FILE}"
-          else
-            echo "Release note not found at ${NOTE_FILE}, falling back to default."
-            NOTE_FILE=".github/releases/1.0.0.md"
+          APKSIGNER=$(find "${ANDROID_HOME}/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n1 || true)
+          if [ -z "$APKSIGNER" ]; then
+            echo "Error: apksigner not found in ${ANDROID_HOME}/build-tools" >&2
+            exit 1
           fi
 
-          # Output path to file
-          echo "NOTES_PATH=${NOTE_FILE}" >> $GITHUB_OUTPUT
+          HAS_SECRET_KEY=false
+          TEMP_KS="${RUNNER_TEMP}/release-keystore.jks"
+          if [ -n "$KEYSTORE_BASE64" ] && [ -n "$KEYSTORE_PASSWORD" ] && [ -n "$KEY_ALIAS" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$TEMP_KS"
+            HAS_SECRET_KEY=true
+            echo "Release signing secret detected. Signing APKs with apksigner..."
+          else
+            echo "No release signing secrets configured. Inspecting APK signatures..."
+          fi
+
+          APK_FILES=$(find app/build/outputs/apk -type f -name "*.apk" | grep -E "/release/" | sort)
+          if [ -n "$FLAVOR" ]; then
+            APK_FILES=$(echo "$APK_FILES" | grep -E "/${FLAVOR}/" || true)
+          fi
+
+          if [ -z "$APK_FILES" ]; then
+            echo "Error: No release APKs found under app/build/outputs/apk" >&2
+            exit 1
+          fi
+
+          IS_UNSIGNED_RELEASE=false
+
+          while IFS= read -r SRC_APK; do
+            [ -z "$SRC_APK" ] && continue
+            BASE=$(basename "$SRC_APK" .apk)
+            VARIANT="${BASE#app-}"
+            OUT_APK="${DEST_DIR}/${APP_NAME}-${VER}-${VARIANT}.apk"
+            cp "$SRC_APK" "$OUT_APK"
+
+            if [ "$HAS_SECRET_KEY" = true ]; then
+              KEY_PASS="${KEY_PASSWORD:-$KEYSTORE_PASSWORD}"
+              "$APKSIGNER" sign \
+                --ks "$TEMP_KS" \
+                --ks-pass "pass:${KEYSTORE_PASSWORD}" \
+                --ks-key-alias "$KEY_ALIAS" \
+                --key-pass "pass:${KEY_PASS}" \
+                "$OUT_APK"
+              "$APKSIGNER" verify --print-certs "$OUT_APK"
+            else
+              CERTS_OUT=$("$APKSIGNER" verify --print-certs "$OUT_APK" 2>&1 || true)
+              if echo "$CERTS_OUT" | grep -q "DOES NOT VERIFY" || echo "$CERTS_OUT" | grep -q "CN=Android Debug" || [ -z "$CERTS_OUT" ]; then
+                IS_UNSIGNED_RELEASE=true
+                UNSIGNED_APK="${DEST_DIR}/${APP_NAME}-${VER}-${VARIANT}-unsigned.apk"
+                mv "$OUT_APK" "$UNSIGNED_APK"
+              fi
+            fi
+          done <<< "$APK_FILES"
+
+          rm -f "$TEMP_KS"
+
+          (cd "${DEST_DIR}" && sha256sum *.apk > SHA256SUMS.txt)
+
+          echo "IS_UNSIGNED_RELEASE=${IS_UNSIGNED_RELEASE}" >> "$GITHUB_OUTPUT"
+          echo "Packaged Release Artifacts:"
+          ls -lh "${DEST_DIR}"
+
+      - name: Generate Build Provenance Attestation
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: 'build/releases/${{ steps.meta.outputs.VERSION }}/*.apk'
+
+      - name: Prepare Release Notes
+        id: release_notes
+        run: |
+          APP_NAME="${{ steps.meta.outputs.APP_NAME }}"
+          VER="${{ steps.meta.outputs.VERSION }}"
+          IS_UNSIGNED="${{ steps.package.outputs.IS_UNSIGNED_RELEASE }}"
+          NOTE_FILE=".github/release/${VER}.md"
+          FINAL_NOTES="${RUNNER_TEMP}/release-notes.md"
+
+          if [ -f "$NOTE_FILE" ]; then
+            echo "Loaded release note: ${NOTE_FILE}"
+            cp "$NOTE_FILE" "$FINAL_NOTES"
+          else
+            echo "No release note at ${NOTE_FILE}; using fallback notes."
+            cat <<EOF > "$FINAL_NOTES"
+          Release ${APP_NAME} v${VER}.
+
+          ### APK Variants
+          Attached are the built APK artifacts for \`v${VER}\`.
+          EOF
+          fi
+
+          if [ "$IS_UNSIGNED" = "true" ]; then
+            cat <<EOF >> "$FINAL_NOTES"
+
+          > **Note:** No release signing keystore was configured in CI for this build, so these APKs are **unsigned / debug-signed** (\`-unsigned.apk\`).
+          EOF
+          fi
+
+          echo "NOTES_PATH=${FINAL_NOTES}" >> "$GITHUB_OUTPUT"
 
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.get_version.outputs.TAG_NAME }}
-          name: Gleam v${{ steps.get_version.outputs.VERSION }}
+          tag_name: ${{ steps.meta.outputs.TAG_NAME }}
+          name: ${{ steps.meta.outputs.APP_NAME }} v${{ steps.meta.outputs.VERSION }}
           body_path: ${{ steps.release_notes.outputs.NOTES_PATH }}
           draft: false
-          prerelease: false
+          prerelease: ${{ steps.meta.outputs.IS_PRERELEASE }}
           files: |
-            build/releases/${{ steps.get_version.outputs.VERSION }}/Gleam-${{ steps.get_version.outputs.VERSION }}-universal.apk
-            build/releases/${{ steps.get_version.outputs.VERSION }}/Gleam-${{ steps.get_version.outputs.VERSION }}-arm64-v8a.apk
-            build/releases/${{ steps.get_version.outputs.VERSION }}/Gleam-${{ steps.get_version.outputs.VERSION }}-armeabi-v7a.apk
-            build/releases/${{ steps.get_version.outputs.VERSION }}/Gleam-${{ steps.get_version.outputs.VERSION }}-x86_64.apk
+            build/releases/${{ steps.meta.outputs.VERSION }}/*.apk
+            build/releases/${{ steps.meta.outputs.VERSION }}/SHA256SUMS.txt
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
