@@ -13,6 +13,7 @@ out/
 *.aab
 *.dex
 *.class
+app/release/
 
 # Local Configuration & Environment
 local.properties
@@ -23,6 +24,7 @@ local.properties
 *.jks
 *.keystore
 signing.properties
+signing-config.json
 
 # Android Studio / IntelliJ IDEA
 *.iml

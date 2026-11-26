@@ -31,10 +31,44 @@ android {
         }
     }
 
+    signingConfigs {
+        create("release") {
+            val envKeystore = System.getenv("KEYSTORE_PATH")
+            if (!envKeystore.isNullOrBlank()) {
+                storeFile = file(envKeystore)
+                storePassword = System.getenv("KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASSWORD")
+            } else {
+                val configFile = rootProject.file("signing-config.json")
+                if (configFile.exists()) {
+                    @Suppress("UNCHECKED_CAST")
+                    val json = groovy.json.JsonSlurper().parse(configFile) as Map<String, Any?>
+                    val ksPath = json["keystorePath"]?.toString().orEmpty()
+                    val ksPass = json["keystorePassword"]?.toString().orEmpty()
+                    val alias = json["keyAlias"]?.toString().orEmpty()
+                    val kPass = json["keyPassword"]?.toString().orEmpty()
+                    if (ksPath.isNotBlank() && ksPass != "CHANGE_ME" && kPass != "CHANGE_ME") {
+                        storeFile = rootProject.file(ksPath)
+                        storePassword = ksPass
+                        keyAlias = alias
+                        keyPassword = kPass
+                    }
+                }
+            }
+        }
+    }
+
     buildTypes {
         release {
+            isDebuggable = false
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            val releaseSigning = signingConfigs.getByName("release")
+            signingConfig = if (releaseSigning.storeFile != null && releaseSigning.storeFile!!.exists()) {
+                releaseSigning
+            } else {
+                signingConfigs.getByName("debug")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
