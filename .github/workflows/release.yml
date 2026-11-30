@@ -136,6 +136,7 @@ jobs:
       - name: Sign & Package Release APKs
         id: package
         env:
+          ANDROID_SIGNING_CONFIG: ${{ secrets.ANDROID_SIGNING_CONFIG }}
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
@@ -151,6 +152,14 @@ jobs:
           if [ -z "$APKSIGNER" ]; then
             echo "Error: apksigner not found in ${ANDROID_HOME}/build-tools" >&2
             exit 1
+          fi
+
+          # Support single JSON secret (ANDROID_SIGNING_CONFIG) or 4 separate secrets
+          if [ -n "$ANDROID_SIGNING_CONFIG" ]; then
+            KEYSTORE_BASE64=$(echo "$ANDROID_SIGNING_CONFIG" | jq -r '.keystoreBase64 // empty')
+            KEYSTORE_PASSWORD=$(echo "$ANDROID_SIGNING_CONFIG" | jq -r '.keystorePassword // empty')
+            KEY_ALIAS=$(echo "$ANDROID_SIGNING_CONFIG" | jq -r '.keyAlias // empty')
+            KEY_PASSWORD=$(echo "$ANDROID_SIGNING_CONFIG" | jq -r '.keyPassword // empty')
           fi
 
           HAS_SECRET_KEY=false
