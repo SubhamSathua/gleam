@@ -2,8 +2,11 @@ package com.prism.gleam.widget
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -83,7 +86,7 @@ class WidgetSettingsActivity : ComponentActivity() {
         } else null
 
         val providerName = info?.provider?.className ?: ""
-        val widgetSize = when {
+        val initialWidgetSize = when {
             providerName.contains("1x1") -> WidgetSize.SIZE_1X1
             providerName.contains("4x4") -> WidgetSize.SIZE_4X4
             else -> WidgetSize.SIZE_2X2
@@ -93,21 +96,43 @@ class WidgetSettingsActivity : ComponentActivity() {
             GleamTheme {
                 WidgetSettingsScreen(
                     widgetId = appWidgetId,
-                    widgetSize = widgetSize,
-                    onSave = { config ->
+                    initialWidgetSize = initialWidgetSize,
+                    onSave = { config, chosenSize ->
                         if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                             WidgetPreferences.saveConfig(this, appWidgetId, config)
-                            GleamWidgetManager.updateWidget(this, appWidgetManager, appWidgetId, widgetSize)
+                            GleamWidgetManager.updateWidget(this, appWidgetManager, appWidgetId, chosenSize)
                             val resultValue = Intent().apply {
                                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
                             }
                             setResult(RESULT_OK, resultValue)
+                            finish()
                         } else {
-                            // If opened directly from app preview, also update all widgets
-                            GleamWidgetManager.updateAllWidgets(this)
-                            setResult(RESULT_OK)
+                            // Opened from in-app Widget card: save as default style & pin widget to Home Screen
+                            WidgetPreferences.saveDefaultConfig(this, config)
+                            val targetProvider = when (chosenSize) {
+                                WidgetSize.SIZE_1X1 -> GleamWidget1x1Provider::class.java
+                                WidgetSize.SIZE_2X2 -> GleamWidget2x2Provider::class.java
+                                WidgetSize.SIZE_4X4 -> GleamWidget4x4Provider::class.java
+                            }
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && appWidgetManager.isRequestPinAppWidgetSupported) {
+                                appWidgetManager.requestPinAppWidget(
+                                    ComponentName(this, targetProvider),
+                                    null,
+                                    null
+                                )
+                                setResult(RESULT_OK)
+                                finish()
+                            } else {
+                                GleamWidgetManager.updateAllWidgets(this)
+                                Toast.makeText(
+                                    this,
+                                    "Long-press Home Screen -> Widgets -> Gleam to place widget",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                setResult(RESULT_OK)
+                                finish()
+                            }
                         }
-                        finish()
                     },
                     onCancel = {
                         setResult(RESULT_CANCELED)
@@ -122,13 +147,14 @@ class WidgetSettingsActivity : ComponentActivity() {
 @Composable
 fun WidgetSettingsScreen(
     widgetId: Int,
-    widgetSize: WidgetSize,
-    onSave: (WidgetConfig) -> Unit,
+    initialWidgetSize: WidgetSize,
+    onSave: (WidgetConfig, WidgetSize) -> Unit,
     onCancel: () -> Unit
 ) {
     val context = LocalContext.current
     val colors = GleamTheme.colors
     val scrollState = rememberScrollState()
+    var widgetSize by remember { mutableStateOf(initialWidgetSize) }
 
     val initialConfig = remember(widgetId) {
         if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
@@ -262,6 +288,42 @@ fun WidgetSettingsScreen(
                     .padding(horizontal = 20.dp, vertical = 22.dp)
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
+                    if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) {
+                        Text(
+                            text = "Widget Size",
+                            color = colors.textTitle,
+                            fontSize = 15.sp,
+                            fontFamily = UrbanistFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(bottom = 10.dp)
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            SelectChip(
+                                text = "1x1",
+                                isSelected = widgetSize == WidgetSize.SIZE_1X1,
+                                onClick = { widgetSize = WidgetSize.SIZE_1X1 },
+                                modifier = Modifier.weight(1f)
+                            )
+                            SelectChip(
+                                text = "2x1",
+                                isSelected = widgetSize == WidgetSize.SIZE_2X2,
+                                onClick = { widgetSize = WidgetSize.SIZE_2X2 },
+                                modifier = Modifier.weight(1f)
+                            )
+                            SelectChip(
+                                text = "2x2",
+                                isSelected = widgetSize == WidgetSize.SIZE_4X4,
+                                onClick = { widgetSize = WidgetSize.SIZE_4X4 },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Spacer(modifier = Modifier.height(18.dp))
+                        WidgetDivider()
+                        Spacer(modifier = Modifier.height(18.dp))
+                    }
                     // Control 1: Opacity
                     Discrete3StopSlider(
                         title = "Opacity",
@@ -403,12 +465,12 @@ fun WidgetSettingsScreen(
                     modifier = Modifier
                         .clip(CircleShape)
                         .background(colors.contrastButton)
-                        .clickable { onSave(currentConfig) }
+                        .clickable { onSave(currentConfig, widgetSize) }
                         .padding(horizontal = 34.dp, vertical = 12.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = "Save",
+                        text = if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) "Add to Home" else "Save",
                         color = colors.canvas,
                         fontSize = 15.sp,
                         fontFamily = UrbanistFontFamily,

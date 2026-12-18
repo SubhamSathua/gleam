@@ -56,17 +56,12 @@ abstract class BaseGleamWidgetProvider(
 
                 // Toggle master power state (single pointer sync)
                 val isNowOn = GleamPreferences.togglePoweredOn(context)
-                val isAuto = GleamPreferences.isAutoBrightness(context)
-                val toastMsg = if (isNowOn) "Gleam: Boost ON" else "Gleam: Standby"
+                val toastMsg = if (isNowOn) "Gleam: Auto ON" else "Gleam: Auto OFF"
                 Toast.makeText(context, toastMsg, Toast.LENGTH_SHORT).show()
 
                 if (isNowOn) {
                     BrightnessController.capturePreviousBrightness(context)
-                    if (isAuto) {
-                        BrightnessController.setSystemAutoBrightness(context, null, true)
-                    } else {
-                        BrightnessController.triggerOneShotSunlightBoost(context)
-                    }
+                    BrightnessController.setSystemAutoBrightness(context, null, true)
                 } else {
                     val restoreMode = try {
                         RestoreMode.valueOf(GleamPreferences.getRestoreMode(context))

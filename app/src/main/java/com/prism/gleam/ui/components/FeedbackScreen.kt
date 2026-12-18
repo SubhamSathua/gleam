@@ -68,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import com.prism.gleam.AppConstants
+import com.prism.gleam.controller.BrightnessController
 import com.prism.gleam.data.GleamPreferences
 import com.prism.gleam.ui.theme.GleamTheme
 
@@ -107,7 +108,7 @@ fun FeedbackScreen(
             lines.add("Android: ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})")
             lines.add("App: Gleam v${AppConstants.APP_VERSION} (Build ${AppConstants.APP_BUILD_NUMBER})")
             lines.add("Gleam Active: ${GleamPreferences.isPoweredOn(context)}")
-            lines.add("Auto Brightness: ${GleamPreferences.isAutoBrightness(context)}")
+            lines.add("System Auto-Brightness: ${BrightnessController.isSystemAutoBrightness(context)}")
             lines.add("Restore Mode: ${GleamPreferences.getRestoreMode(context)}")
         }
         if (includeSensorInfo) {

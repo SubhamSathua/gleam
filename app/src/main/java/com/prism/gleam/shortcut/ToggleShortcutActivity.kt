@@ -27,17 +27,12 @@ class ToggleShortcutActivity : Activity() {
 
         // Master single pointer toggle (exact same state as Quick Tile and in-app ON/OFF button)
         val isNowOn = GleamPreferences.togglePoweredOn(this)
-        val isAuto = GleamPreferences.isAutoBrightness(this)
-        val statusText = if (isNowOn) "Sunlight Boost: ON" else "Sunlight Boost: OFF"
+        val statusText = if (isNowOn) "Auto-Brightness: ON" else "Auto-Brightness: OFF"
         Toast.makeText(this, "Gleam: $statusText", Toast.LENGTH_SHORT).show()
 
         if (isNowOn) {
             BrightnessController.capturePreviousBrightness(this)
-            if (isAuto) {
-                BrightnessController.setSystemAutoBrightness(this, null, true)
-            } else {
-                BrightnessController.triggerOneShotSunlightBoost(this)
-            }
+            BrightnessController.setSystemAutoBrightness(this, null, true)
         } else {
             val restoreMode = try {
                 RestoreMode.valueOf(GleamPreferences.getRestoreMode(this))

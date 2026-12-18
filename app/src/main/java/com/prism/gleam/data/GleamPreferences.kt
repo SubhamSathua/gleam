@@ -11,7 +11,6 @@ object GleamPreferences {
     const val ACTION_TOGGLE_POWER = "com.prism.gleam.ACTION_TOGGLE_POWER"
 
     private const val KEY_POWERED_ON = "is_powered_on"
-    private const val KEY_AUTO_BRIGHTNESS = "is_auto_brightness"
     private const val KEY_RESTORE_MODE = "restore_mode"
     private const val KEY_PREVIOUS_VALUE = "previous_value"
     private const val KEY_CUSTOM_FLOOR = "custom_floor_value"
@@ -33,21 +32,6 @@ object GleamPreferences {
     fun togglePoweredOn(context: Context): Boolean {
         val next = !isPoweredOn(context)
         setPoweredOn(context, next)
-        return next
-    }
-
-    // Auto Brightness Toggle
-    fun isAutoBrightness(context: Context): Boolean {
-        return getPrefs(context).getBoolean(KEY_AUTO_BRIGHTNESS, true)
-    }
-
-    fun setAutoBrightness(context: Context, enabled: Boolean) {
-        getPrefs(context).edit().putBoolean(KEY_AUTO_BRIGHTNESS, enabled).apply()
-    }
-
-    fun toggleAutoBrightness(context: Context): Boolean {
-        val next = !isAutoBrightness(context)
-        setAutoBrightness(context, next)
         return next
     }
 

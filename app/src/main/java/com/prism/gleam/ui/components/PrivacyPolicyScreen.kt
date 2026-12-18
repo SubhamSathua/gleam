@@ -103,7 +103,7 @@ fun PrivacyPolicyScreen(
                         letterSpacing = (-0.4).sp
                     )
                     Text(
-                        text = "100% On-Device • Zero Telemetry",
+                        text = "Zero Telemetry • Open Source",
                         color = colors.textSub,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold

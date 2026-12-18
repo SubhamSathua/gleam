@@ -65,11 +65,9 @@ import com.prism.gleam.ui.theme.ThemeMode
 fun SettingsScreen(
     themeMode: ThemeMode,
     isAmoled: Boolean,
-    isAutoBrightness: Boolean,
     isHapticFeedback: Boolean,
     onThemeModeChange: (ThemeMode) -> Unit,
     onAmoledChange: (Boolean) -> Unit,
-    onAutoBrightnessChange: (Boolean) -> Unit,
     onHapticFeedbackChange: (Boolean) -> Unit,
     onNavigatePermissions: () -> Unit,
     onNavigateFeedback: () -> Unit,
@@ -254,47 +252,7 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(22.dp))
 
-            // 3. Section: Brightness
-            SectionHeader(title = "Brightness")
-
-            SettingsCard {
-                Column {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Auto Brightness",
-                                color = colors.textTitle,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Text(
-                                text = "Automatically boost screen brightness in sunlight",
-                                color = colors.textSub,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(top = 2.dp)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(12.dp))
-                        GleamSwitch(
-                            checked = isAutoBrightness,
-                            onCheckedChange = {
-                                GleamHaptics.playSubtleClick(view)
-                                onAutoBrightnessChange(it)
-                            }
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(22.dp))
-
-            // 4. Section: Vibration
+            // 3. Section: Vibration
             SectionHeader(title = "Vibration")
 
             SettingsCard {
@@ -416,7 +374,7 @@ fun SettingsScreen(
                     // Privacy Policy Page
                     SettingsActionRow(
                         title = "Privacy Policy",
-                        subtitle = "No data collected • 100% private & offline",
+                        subtitle = "No data collected • Zero telemetry",
                         onClick = {
                             GleamHaptics.playSubtleClick(view)
                             onNavigatePrivacyPolicy()

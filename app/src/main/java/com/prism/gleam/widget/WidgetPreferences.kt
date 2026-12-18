@@ -12,11 +12,12 @@ object WidgetPreferences {
 
     fun loadConfig(context: Context, widgetId: Int): WidgetConfig {
         val prefs = getPrefs(context)
-        val themeStr = prefs.getString("theme_$widgetId", WidgetTheme.SYSTEM.name) ?: WidgetTheme.SYSTEM.name
-        val colorStyleStr = prefs.getString("color_style_$widgetId", WidgetColorStyle.PLAIN.name) ?: WidgetColorStyle.PLAIN.name
-        val opacity = prefs.getInt("opacity_$widgetId", 100)
-        val radius = prefs.getInt("radius_$widgetId", 30)
-        val smoothing = prefs.getInt("smoothing_$widgetId", 0)
+        val keySuffix = if (prefs.contains("theme_$widgetId")) "$widgetId" else "default"
+        val themeStr = prefs.getString("theme_$keySuffix", WidgetTheme.SYSTEM.name) ?: WidgetTheme.SYSTEM.name
+        val colorStyleStr = prefs.getString("color_style_$keySuffix", WidgetColorStyle.PLAIN.name) ?: WidgetColorStyle.PLAIN.name
+        val opacity = prefs.getInt("opacity_$keySuffix", 100)
+        val radius = prefs.getInt("radius_$keySuffix", 30)
+        val smoothing = prefs.getInt("smoothing_$keySuffix", 0)
 
         val theme = try {
             WidgetTheme.valueOf(themeStr)
@@ -46,6 +47,16 @@ object WidgetPreferences {
             .putInt("opacity_$widgetId", config.opacityPercent)
             .putInt("radius_$widgetId", config.radiusDp)
             .putInt("smoothing_$widgetId", config.smoothingPercent)
+            .apply()
+    }
+
+    fun saveDefaultConfig(context: Context, config: WidgetConfig) {
+        getPrefs(context).edit()
+            .putString("theme_default", config.theme.name)
+            .putString("color_style_default", config.colorStyle.name)
+            .putInt("opacity_default", config.opacityPercent)
+            .putInt("radius_default", config.radiusDp)
+            .putInt("smoothing_default", config.smoothingPercent)
             .apply()
     }
 
